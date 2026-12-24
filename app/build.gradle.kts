@@ -7,13 +7,16 @@ android {
     dependenciesInfo { includeInApk = false }
     // Package native libraries unchanged so builds match with or without the NDK.
     packaging.jniLibs.keepDebugSymbols += "**/*.so"
+    packaging.jniLibs.pickFirsts += "**/libc++_shared.so"
+    // The on-phone engine only runs on ARM phones. Leave its large x86 copy out of the APK.
+    packaging.jniLibs.excludes += listOf("**/x86_64/liblitert*.so", "**/x86_64/libLiteRt*.so")
     defaultConfig {
         // A separate ID installs next to the original app, which has a different signature.
         applicationId = "inc.fun.joyride.multi"
         minSdk = 26
         targetSdk = 37
-        versionCode = 29
-        versionName = "0.2.0"
+        versionCode = 30
+        versionName = "0.3.0"
         // x86_64 covers emulators and Chromebooks.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -56,6 +59,8 @@ android {
 dependencies {
     implementation("androidx.activity:activity:1.13.0")
     implementation("androidx.browser:browser:1.10.0")
+    // Runs Gemma inside the app. Same version as Google's AI Edge Gallery.
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
     implementation("io.github.dokar3:quickjs-kt-android:1.0.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("io.github.webrtc-sdk:android:150.7871.10")

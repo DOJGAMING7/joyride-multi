@@ -3,7 +3,7 @@ package inc.`fun`.joyride.agent
 import java.net.URI
 
 /** The request format an API speaks. Most services accept OpenAI's chat completions. */
-internal enum class Wire { SKYDIVE, OPENAI, ANTHROPIC, GEMINI }
+internal enum class Wire { SKYDIVE, OPENAI, ANTHROPIC, GEMINI, ON_PHONE }
 
 /**
  * Every AI the user can pick. Default models are only a starting point: the picker loads the
@@ -30,7 +30,11 @@ internal enum class LlmProvider(
         "mistral-medium-latest", "https://console.mistral.ai/api-keys"),
     DEEPSEEK("deepseek", "DeepSeek", Wire.OPENAI, "https://api.deepseek.com",
         "deepseek-flash", "https://platform.deepseek.com/api_keys"),
-    CUSTOM("custom", "Custom (Ollama, LM Studio, other)", Wire.OPENAI, "", "", null);
+    CUSTOM("custom", "Local server on your PC (Ollama, LM Studio)", Wire.OPENAI, "", "", null),
+    ON_PHONE("on_phone", "On this phone (offline Gemma)", Wire.ON_PHONE, "", "gemma-4-E2B-it", null, 512);
+
+    /** The name without its explanation. */
+    val shortLabel get() = label.substringBefore(" (")
 
     companion object {
         fun of(id: String?) = entries.firstOrNull { it.id == id } ?: CHATGPT
@@ -42,6 +46,12 @@ internal class LlmConfig(
     val provider: LlmProvider, val baseUrl: String, val model: String, val key: String,
     val vision: Boolean = true, val speak: Boolean = true,
 ) {
+    fun with(model: String) = LlmConfig(provider, baseUrl, model, key, vision, speak)
+
+    /** Runs on this phone or on the user's own network, so nothing goes to a company. */
+    val isLocal get() = provider == LlmProvider.ON_PHONE ||
+        (provider == LlmProvider.CUSTOM && Endpoint.isLocal(runCatching { URI(baseUrl).host }.getOrNull().orEmpty()))
+
     override fun toString() = "LlmConfig(${provider.id}, $model)"
 }
 

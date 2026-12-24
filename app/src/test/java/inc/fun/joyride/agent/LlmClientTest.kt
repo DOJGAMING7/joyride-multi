@@ -29,7 +29,7 @@ class LlmClientTest {
     private fun config(provider: LlmProvider, url: String = provider.baseUrl, key: String = "k-1") =
         LlmConfig(provider, url, provider.defaultModel.ifEmpty { "local" }, key)
     private fun client(provider: LlmProvider, http: Http, waits: MutableList<Long> = mutableListOf()) =
-        LlmClient(config(provider), http) { waits += it }
+        LlmClient(config(provider), http, pause = { waits += it })
     private val openAi = HttpReply(200, """{"choices":[{"finish_reason":"stop","message":{"content":"hi"}}]}""")
 
     private fun fails(body: () -> Unit): LlmException =
@@ -85,7 +85,7 @@ class LlmClientTest {
     }
 
     @Test fun everyProviderHasAUsableAddressAndModel() {
-        for (provider in LlmProvider.entries - LlmProvider.CHATGPT - LlmProvider.CUSTOM) {
+        for (provider in LlmProvider.entries - LlmProvider.CHATGPT - LlmProvider.CUSTOM - LlmProvider.ON_PHONE) {
             assertEquals(provider.baseUrl, Endpoint.clean(provider.baseUrl))
             assertTrue(provider.id, Credentials.validModel(provider.defaultModel))
             assertTrue(provider.keyUrl!!.startsWith("https://"))

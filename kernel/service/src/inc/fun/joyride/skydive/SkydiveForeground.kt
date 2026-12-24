@@ -16,6 +16,7 @@ import inc.`fun`.joyride.MainActivity
 import inc.`fun`.joyride.R
 import inc.`fun`.joyride.StartWidget
 import inc.`fun`.joyride.agent.AgentPeer
+import inc.`fun`.joyride.agent.LlmPlan
 import inc.`fun`.joyride.agent.LlmSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,6 +41,8 @@ class SkydiveForeground : android.app.Service() {
     private var gesture: SkydiveGesture? = null
     private var peer: SessionPeer? = null
     private var microphone: SessionMicrophone? = null
+    // Kept only until it is used. Android accepts a screen sharing grant once.
+    private var grant: Pair<Intent, String>? = null
     internal val muted get() = microphone?.muted
     private var target: SkydiveWindows.Target? = null
     private var serial = 0L
@@ -64,7 +67,7 @@ class SkydiveForeground : android.app.Service() {
         val task = intent?.getStringExtra("task")
         val access = SkydiveWindows.instance
         if (access == null || task == null || projection == null) { stopSelf(); return START_NOT_STICKY }
-        val provider = LlmSettings(this).active()
+        val plan = LlmSettings(this).plan()
         ax = access
         ax.dismissEndAlert()
         val manager = getSystemService(NotificationManager::class.java)!!
@@ -92,11 +95,12 @@ class SkydiveForeground : android.app.Service() {
             MainActivity.update(getString(R.string.connecting))
             StartWidget.refresh(this)
             check(ax.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME))
-            peer = (if (provider == null) SkydivePeer(this, task, projection, captureSize())
-                else AgentPeer(this, ax, task, projection, captureSize(), provider)).also { it.start() }
+            if (plan == null) grant = projection to task
+            peer = (if (plan == null) SkydivePeer(this, task, projection, captureSize())
+                else AgentPeer(this, ax, task, projection, captureSize(), plan)).also { it.start() }
             main.postDelayed(deadline, handshake.toLong())
             main.postDelayed({ end(getString(R.string.pill_timeout), timedOut = true) },
-                transport.getLong(if (provider == null) "skydiveCallMs" else "agentCallMs"))
+                transport.getLong(if (plan == null) "skydiveCallMs" else "agentCallMs"))
         } catch (_: Exception) { end("Could not start screen sharing. Check app control and try again.") }
         return START_NOT_STICKY
     }
@@ -108,6 +112,22 @@ class SkydiveForeground : android.app.Service() {
         if (voice) microphone?.connect() else MainActivity.update(getString(R.string.working))
         observe()
         Log.i("Joyride", "Connected in ${SystemClock.elapsedRealtime()-start} ms")
+    }
+
+    /** Hand the session to the user's next AI. Only possible before Skydive starts sharing the screen. */
+    internal fun skydiveLimited(message: String, sharing: Boolean) {
+        if (active !== this) return
+        val unused = grant.takeIf { !sharing }
+        grant = null
+        val plan: LlmPlan? = if (unused == null) null else LlmSettings(this).afterSkydive()
+        if (unused == null || plan == null) return end(message)
+        peer?.close()
+        main.removeCallbacks(deadline)
+        main.postDelayed(deadline, handshake.toLong())
+        try {
+            peer = AgentPeer(this, ax, unused.second, unused.first, captureSize(), plan).also { it.start() }
+            caption(getString(R.string.skydive_switched, plan.main.provider.shortLabel))
+        } catch (_: Exception) { end(message) }
     }
 
     internal fun setMicrophoneMuted(value: Boolean) {
@@ -222,6 +242,7 @@ class SkydiveForeground : android.app.Service() {
         if (active !== this) return
         current.value = null
         ax.clearBinding()
+        grant = null
         generation = -1
         main.removeCallbacksAndMessages(null)
         gesture?.cancel()

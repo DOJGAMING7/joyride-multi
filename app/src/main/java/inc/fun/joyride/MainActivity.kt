@@ -220,7 +220,7 @@ class MainActivity : ComponentActivity() {
                     "Enable app access", canSkip = true)
             }
             is HomeView -> {
-                view.showProvider(if (usesChatGpt) llm.provider.label else "${llm.provider.label} · ${llm.model(llm.provider)}",
+                view.showProvider(if (usesChatGpt) llm.provider.label else "${llm.provider.shortLabel} · ${llm.model(llm.provider)}",
                     canType = !usesChatGpt, live = live || pendingStart)
                 if ((accessDenied || awaitingLogin) && !live) {
                     if (signing || (accessDenied && (!awaitingLogin || signInError != null))) {
@@ -349,6 +349,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private val providerActions = object : ProviderView.Actions {
+        override val mainReady get() = ready
         override fun back() = goBack()
         override fun open(url: String) = browse(Uri.parse(url))
 
@@ -362,7 +363,9 @@ class MainActivity : ComponentActivity() {
         override fun test(config: LlmConfig, done: (String?) -> Unit) {
             askForLocalNetwork(config.baseUrl)
             background(done) {
-                LlmClient(config).complete("Reply with the single word OK.", listOf(Message(Role.USER, "Are you ready?")))
+                val runner = openRunner(applicationContext, config, patient = true)
+                try { runner.complete("Reply with the single word OK.", listOf(Message(Role.USER, "Are you ready?"))) }
+                finally { runner.cancel() }
             }
         }
 
@@ -372,9 +375,26 @@ class MainActivity : ComponentActivity() {
             background({ problem -> done(list.takeIf { problem == null }, problem) }) { list = LlmClient(config).models() }
         }
 
-        override fun save(config: LlmConfig) {
-            llm.save(config)
-            proceed()
+        override fun findServers(done: (List<LocalServers.Found>) -> Unit) {
+            // Any private address stands in for "this Wi-Fi" when asking for the permission.
+            askForLocalNetwork("http://192.168.0.1")
+            var found = emptyList<LocalServers.Found>()
+            background({ done(found) }) { found = LocalServers.find() }
+        }
+
+        override fun pickModelFile() {
+            try {
+                @Suppress("DEPRECATION")
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("*/*"), MODEL_FILE)
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(this@MainActivity, R.string.no_file_picker, Toast.LENGTH_LONG).show()
+            }
+        }
+
+        override fun save(config: LlmConfig, main: Boolean) {
+            llm.save(config, main)
+            if (main) proceed()
         }
 
         private fun proceed() {
@@ -598,6 +618,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         super.onActivityResult(code, result, data)
+        if (code == MODEL_FILE) {
+            val source = data?.data?.takeIf { result == RESULT_OK } ?: return
+            (current as? ProviderView)?.importing(true)
+            background({ problem -> (visible.value?.current as? ProviderView)?.importing(false, problem) }) {
+                try { OnPhoneModels(applicationContext).import(source) }
+                catch (e: java.io.IOException) { throw LlmException(e.message ?: getString(R.string.provider_failed)) }
+            }
+            return
+        }
         if (code != SCREEN || !pendingStart) return
         pendingStart = false
         if (result == RESULT_OK && data != null && ready && !live) {
@@ -652,6 +681,7 @@ class MainActivity : ComponentActivity() {
         private const val MICROPHONE = 1
         private const val SCREEN = 2
         private const val LOCAL_NETWORK = 3
+        private const val MODEL_FILE = 4
         private val visible = MutableStateFlow<MainActivity?>(null)
         private val loginScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineName("ChatGPT sign-in"))
         private const val RETURN_TIMEOUT_MS = 180_000L

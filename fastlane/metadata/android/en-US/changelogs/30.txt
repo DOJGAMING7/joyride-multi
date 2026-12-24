@@ -1,0 +1,3 @@
+- Run Gemma 4 on the phone, offline
+- Find Ollama and LM Studio on your Wi-Fi
+- Switch to another model or AI when a limit is reached

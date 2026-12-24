@@ -11,7 +11,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.spec.GCMParameterSpec
 
 /** The chosen AI. API keys are encrypted with a key that never leaves the phone's keystore. */
-internal class LlmSettings(context: Context) {
+internal class LlmSettings(private val context: Context) : RestBook {
     private val store = context.getSharedPreferences("llm", Context.MODE_PRIVATE)
     private val alias = "joyride.llm"
 
@@ -22,6 +22,10 @@ internal class LlmSettings(context: Context) {
     var speak: Boolean
         get() = store.getBoolean("speak", true)
         set(value) = store.edit().putBoolean("speak", value).apply()
+
+    var autoSwitch: Boolean
+        get() = store.getBoolean("auto_switch", true)
+        set(value) = store.edit().putBoolean("auto_switch", value).apply()
 
     fun model(provider: LlmProvider) = store.getString("model." + provider.id, null) ?: provider.defaultModel
     fun vision(provider: LlmProvider) = store.getBoolean("vision." + provider.id, true)
@@ -37,30 +41,64 @@ internal class LlmSettings(context: Context) {
         }
     }
 
-    fun save(config: LlmConfig) {
+    /** Store a provider. A backup keeps the current choice and only joins the line behind it. */
+    fun save(config: LlmConfig, main: Boolean = true) {
         val id = config.provider.id
-        val edit = store.edit().putString("provider", id).putString("model.$id", config.model)
+        val edit = store.edit().putString("model.$id", config.model)
             .putBoolean("vision.$id", config.vision).putBoolean("speak", config.speak)
+            // It just answered, so an old limit no longer counts.
+            .remove("rest.$id").remove("rest." + LlmRouter.name(config))
+        if (main) edit.putString("provider", id)
+        if (!store.contains("added.$id")) edit.putLong("added.$id", System.currentTimeMillis())
         if (config.provider == LlmProvider.CUSTOM) edit.putString("url", config.baseUrl)
         if (config.key.isEmpty()) edit.remove("key.$id") else edit.putString("key.$id", encrypt(config.key))
         edit.apply()
     }
 
-    fun forget(provider: LlmProvider) = store.edit().remove("key." + provider.id).apply()
+    fun forget(provider: LlmProvider) {
+        val edit = store.edit().remove("key." + provider.id).remove("added." + provider.id)
+        if (provider == LlmProvider.CUSTOM) edit.remove("url")
+        edit.apply()
+    }
 
-    /** The API to use for the next session, or null for ChatGPT's own Skydive. */
-    fun active(): LlmConfig? {
+    /** The line of AIs as the user sees it, starting with the main one. */
+    fun order(): List<LlmProvider> = (plan() ?: afterSkydive())?.configs.orEmpty().map { it.provider }
+
+    private fun config(provider: LlmProvider) =
+        LlmConfig(provider, baseUrl(provider), model(provider), key(provider), vision(provider), speak)
+
+    /** Whether this provider has everything it needs. ChatGPT tracks its own sign-in. */
+    fun isSetUp(provider: LlmProvider): Boolean = model(provider).isNotEmpty() && when (provider) {
+        LlmProvider.CHATGPT -> false
+        LlmProvider.ON_PHONE -> store.contains("added." + provider.id) && OnPhoneModels(context).ready(model(provider))
+        LlmProvider.CUSTOM -> baseUrl(provider).isNotEmpty()
+        else -> hasKey(provider)
+    }
+
+    val ready get() = isSetUp(provider)
+
+    /** The AIs to use, in order, or null for ChatGPT's own Skydive. */
+    fun plan(): LlmPlan? {
         val chosen = provider
         if (chosen == LlmProvider.CHATGPT) return null
-        return LlmConfig(chosen, baseUrl(chosen), model(chosen), key(chosen), vision(chosen), speak)
+        val main = config(chosen)
+        return LlmPlan(if (autoSwitch) listOf(main) + backups(main) else listOf(main), autoSwitch)
     }
 
-    /** Whether an API provider has everything it needs. ChatGPT tracks its own sign-in. */
-    val ready: Boolean get() {
-        val chosen = provider
-        return chosen != LlmProvider.CHATGPT && model(chosen).isNotEmpty() && baseUrl(chosen).isNotEmpty() &&
-            (chosen == LlmProvider.CUSTOM || hasKey(chosen))
+    /** What takes over when Skydive's own limit is reached. */
+    fun afterSkydive(): LlmPlan? {
+        if (!autoSwitch) return null
+        return backups(null).takeIf { it.isNotEmpty() }?.let { LlmPlan(it, true) }
     }
+
+    // In the order the user added them, with the slower models on their own devices last.
+    private fun backups(main: LlmConfig?) = LlmProvider.entries.filter { it != main?.provider && isSetUp(it) }.map(::config)
+        .sortedWith(compareBy({ it.isLocal }, { store.getLong("added." + it.provider.id, 0) }))
+        // Someone who chose a private model did not agree to send the screen to a company.
+        .filter { main?.isLocal != true || it.isLocal }
+
+    override fun until(name: String) = store.getLong("rest.$name", 0)
+    override fun rest(name: String, until: Long) = store.edit().putLong("rest.$name", until).apply()
 
     private fun secret(): Key {
         val keys = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

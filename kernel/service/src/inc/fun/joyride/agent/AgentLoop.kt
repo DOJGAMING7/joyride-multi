@@ -16,6 +16,9 @@ internal interface AgentPhone {
     suspend fun caption(text: String)
 }
 
+/** A model's reply, and how that model counts positions. */
+internal class Reply(val text: String, val normalized: Boolean)
+
 internal sealed class Outcome(val text: String) {
     class Done(text: String, val success: Boolean) : Outcome(text)
     class Question(text: String) : Outcome(text)
@@ -25,10 +28,10 @@ internal sealed class Outcome(val text: String) {
 /** Look, ask the model for one action, do it, and look again. Holds no Android or network types. */
 internal class AgentLoop(
     private val phone: AgentPhone,
-    private val normalized: Boolean,
     private val maxSteps: Int = 60,
     private val blockedMs: Long = 60_000L,
-    private val ask: suspend (String, List<Message>) -> String,
+    /** The model can change between steps. Whoever answers picks the matching instructions. */
+    private val ask: suspend (List<Message>) -> Reply,
 ) {
     private val history = mutableListOf<Message>()
     // The task that is waiting for the user's answer.
@@ -50,11 +53,11 @@ internal class AgentLoop(
                 append("Screen ").append(look.width).append(" by ").append(look.height).append(" pixels, app ")
                     .append(look.app).append(".\n").append(look.listing.ifEmpty { "No readable items on this screen." })
             }
-            val reply = ask(system(normalized), history + Message(Role.USER, prompt, look.image))
+            val reply = ask(history + Message(Role.USER, prompt, look.image))
             // Keep what happened, but only ever send the newest screen.
-            remember(Message(Role.USER, report), Message(Role.ASSISTANT, reply.trim().take(2000)))
+            remember(Message(Role.USER, report), Message(Role.ASSISTANT, reply.text.trim().take(2000)))
             val next = try {
-                ActionParser.parse(reply, ActionParser.Frame(look.width, look.height, look.elements, normalized))
+                ActionParser.parse(reply.text, ActionParser.Frame(look.width, look.height, look.elements, reply.normalized))
             } catch (e: InvalidAction) {
                 if (++mistakes >= 4) return Outcome.Failed("This model didn't follow the control format. Try another model.")
                 report = "That reply could not be used: ${e.message}"
@@ -150,7 +153,7 @@ Actions:
 {"action":"done","text":"short result for the user","success":true}
 
 ${if (normalized) "Give x and y on a grid from 0 to 1000 across the width and 0 to 1000 down the height of the screenshot."
-        else "Give x and y in screenshot pixels, starting at the top left."}
+        else "Give x and y in screenshot pixels, starting at the top left."} Your earlier replies may have used another scale.
 
 Rules:
 - Take one action at a time, then judge it by the next screen. Prefer element numbers over coordinates.

@@ -1,6 +1,7 @@
 package inc.`fun`.joyride.agent
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
 import android.os.SystemClock
@@ -19,17 +20,24 @@ import org.json.JSONObject
 /** Drives a session with a model reached by API key. Touches go through the same guarded gestures as Skydive. */
 internal class AgentPeer(
     private val owner: SkydiveForeground, private val ax: SkydiveWindows, private val task: String,
-    private val permission: Intent, @Volatile private var size: Pair<Int, Int>, config: LlmConfig,
+    private val permission: Intent, @Volatile private var size: Pair<Int, Int>, plan: LlmPlan,
 ) : SessionPeer {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val client = LlmClient(config)
+    private val router = LlmRouter(plan, LlmSettings(owner.applicationContext), open = { config ->
+        openRunner(owner.applicationContext, config, patient = !plan.autoSwitch)
+    }, models = { LlmClient(it, retries = 0).models() }, switched = { from, to, why ->
+        if (why != null) scope.launch { phone.caption(switchCaption(from, to, why)) }
+    })
     private val voice = task.isEmpty()
-    private val speech = AgentVoice(owner.applicationContext, config.speak)
+    private val speech = AgentVoice(owner.applicationContext, plan.main.speak)
     private val recording = MutableStateFlow(false)
     private val phone = Phone()
-    private val loop = AgentLoop(phone, AgentLoop.usesGrid(config.model)) { system, messages ->
-        // The HTTP call blocks. close() disconnects it, so ending a session never waits for a reply.
-        withContext(Dispatchers.IO) { client.complete(system, messages) }
+    private val loop = AgentLoop(phone) { messages ->
+        // The call blocks. close() cancels it, so ending a session never waits for a reply.
+        withContext(Dispatchers.IO) {
+            val answer = router.complete({ AgentLoop.system(AgentLoop.usesGrid(it.model)) }, messages)
+            Reply(answer.text, AgentLoop.usesGrid(answer.config.model))
+        }
     }
     @Volatile private var grabber: ScreenGrabber? = null
     @Volatile private var closed = false
@@ -113,9 +121,20 @@ internal class AgentPeer(
         scope.cancel()
         speech.close()
         Thread({
-            client.cancel()
+            router.close()
             grabber?.close()
         }, "Joyride-agent-close").start()
+    }
+
+    private fun switchCaption(from: LlmConfig, to: LlmConfig, why: Failure): String {
+        val reason = owner.getString(when (why) {
+            Failure.LIMIT -> R.string.switched_limit
+            Failure.CREDIT -> R.string.switched_credit
+            Failure.AUTH -> R.string.switched_key
+            else -> R.string.switched_other
+        }, from.model)
+        val next = if (from.provider == to.provider) to.model else "${to.provider.shortLabel}, ${to.model}"
+        return owner.getString(R.string.switched_to, reason, next)
     }
 
     private class Seen(val scene: SkydiveForeground.Scene, val nodes: Map<Int, AccessibilityNodeInfo>)
@@ -133,7 +152,8 @@ internal class AgentPeer(
                     continue
                 }
                 val picture = size
-                val shot = if (client.vision) capture() else null
+                val sees = router.vision
+                val shot = if (sees) capture() else null
                 val screen = main { owner.bounds }
                 val text = withContext(Dispatchers.IO) {
                     val window = ax.windows.firstOrNull { it.id == before.window }
@@ -148,7 +168,7 @@ internal class AgentPeer(
                         Seen(after, text.nodes) else null
                 }
                 val late = SystemClock.uptimeMillis() > until
-                if (seen != null && (shot != null || !client.vision || late)) {
+                if (seen != null && (shot != null || !sees || late)) {
                     return Look(seen.scene.app, picture.first, picture.second, text.nodes.keys, text.listing, shot?.jpeg, seen)
                 }
                 if (late) return null
@@ -303,6 +323,10 @@ internal class AgentPeer(
         val stopWords = setOf("stop", "stop joyride", "end session", "goodbye", "good bye", "bye", "exit")
     }
 }
+
+internal fun openRunner(context: Context, config: LlmConfig, patient: Boolean): Runner =
+    if (config.provider == LlmProvider.ON_PHONE) OnPhoneEngine(context, config)
+    else LlmClient(config, retries = if (patient) 3 else 1, patient = patient)
 
 internal object AppNames {
     /** Exact name, then prefix, then any part. Shorter names win, so "Chrome" beats "Chrome Beta". */

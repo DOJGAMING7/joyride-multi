@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- Run Gemma 4 inside the phone, offline, with Google's LiteRT-LM. Download it in the app or use your own `.litertlm` file.
+- Find Ollama, LM Studio and llama.cpp on your Wi-Fi with one tap.
+- Auto-switch when a limit is reached: first every other suitable model of the same AI, then the next AI you added.
+  Limited models are remembered until they are ready again, and your first choice returns by itself.
+- Continue with your next AI when Skydive's own limit is reached before a session starts.
+- A local AI never falls back to an online one, and a request that a model declines is not taken to another model.
+
 ## 0.2.0 (Joyride Multi)
 
 - Choose the AI that drives the phone: ChatGPT Skydive, Claude, Gemini, OpenRouter, OpenAI API, Groq,

@@ -15,7 +15,9 @@ internal enum class Role { USER, ASSISTANT }
 /** An image is a base64 JPEG. Only the newest screen carries one. */
 internal class Message(val role: Role, val text: String, val image: String? = null)
 
-internal class LlmException(message: String, val status: Int = 0, val retryable: Boolean = false) : IOException(message)
+internal class LlmException(message: String, val status: Int = 0, val failure: Failure = Failure.OTHER,
+                            /** When a limited model can be used again, in epoch milliseconds. */
+                            val until: Long? = null) : IOException(message)
 
 internal class HttpCall(val method: String, val url: String, val headers: Map<String, String>, val body: String?)
 internal class HttpReply(val status: Int, val body: String, val retryAfter: String? = null)
@@ -26,7 +28,7 @@ internal interface Http {
     fun cancel()
 }
 
-internal class UrlHttp : Http {
+internal class UrlHttp(private val connectMs: Int = 15_000, private val readMs: Int = 120_000) : Http {
     @Volatile private var pending: HttpURLConnection? = null
     @Volatile private var cancelled = false
 
@@ -38,8 +40,8 @@ internal class UrlHttp : Http {
             // A redirect must never carry the key to another address.
             request.instanceFollowRedirects = false
             request.useCaches = false
-            request.connectTimeout = 15_000
-            request.readTimeout = 120_000
+            request.connectTimeout = connectMs
+            request.readTimeout = readMs
             request.requestMethod = call.method
             request.setRequestProperty("Accept", "application/json")
             call.headers.forEach { (name, value) -> request.setRequestProperty(name, value) }
@@ -73,18 +75,23 @@ internal class UrlHttp : Http {
 internal class LlmClient(
     private val config: LlmConfig, private val http: Http = UrlHttp(),
     private val pause: (Long) -> Unit = { Thread.sleep(it) },
-) {
-    class Model(val id: String, val vision: Boolean?)
+    /** How often to repeat a limited or failed request before reporting it. */
+    private val retries: Int = 3,
+    /** False when another model is waiting, so a limit is reported at once instead of sat out. */
+    private val patient: Boolean = true, private val now: () -> Long = System::currentTimeMillis,
+) : Runner {
+    /** Price is dollars per output token, where the service publishes it. */
+    class Model(val id: String, val vision: Boolean?, val price: Double? = null)
 
     private val provider = config.provider
     /** Turned off for the rest of the session once a model refuses pictures. */
-    @Volatile var vision = config.vision
+    @Volatile override var vision = config.vision
         private set
     private var tokenField = if (provider == LlmProvider.OPENAI) "max_completion_tokens" else "max_tokens"
 
-    fun cancel() = http.cancel()
+    override fun cancel() = http.cancel()
 
-    fun complete(system: String, messages: List<Message>): String {
+    override fun complete(system: String, messages: List<Message>): String {
         var swapped = false
         while (true) {
             try {
@@ -118,7 +125,8 @@ internal class LlmClient(
         val methods = item.optJSONArray("supportedGenerationMethods")
         if (methods != null && "generateContent" !in methods.strings()) return null
         val inputs = item.optJSONObject("architecture")?.optJSONArray("input_modalities")
-        return Model(name, inputs?.strings()?.contains("image"))
+        val sees = inputs?.strings()?.contains("image") ?: item.optJSONObject("capabilities")?.opt("vision") as? Boolean
+        return Model(name, sees, item.optJSONObject("pricing")?.text("completion")?.toDoubleOrNull()?.takeIf { it >= 0 })
     }
 
     private fun headers(): Map<String, String> = when (provider.wire) {
@@ -178,21 +186,28 @@ internal class LlmClient(
                     return try { JSONObject(reply.body) }
                     catch (_: JSONException) { throw LlmException("The server's reply wasn't valid JSON. Check the address.") }
                 }
-                val error = LlmException(explain(reply), reply.status, reply.status == 429 || reply.status >= 500)
+                val error = failed(reply)
+                val again = error.failure == Failure.SERVER || (error.failure == Failure.LIMIT && patient)
                 val wait = reply.retryAfter?.trim()?.toLongOrNull()?.times(1000)
                 // Never sit through a quota that resets in minutes or hours.
-                if (!error.retryable || attempt >= RETRIES || (wait != null && wait > MAX_WAIT_MS)) throw error
+                if (!again || attempt >= retries || (wait != null && wait > MAX_WAIT_MS)) throw error
                 wait ?: (1000L shl attempt)
             } catch (e: LlmException) { throw e }
-            catch (_: UnknownHostException) { throw LlmException("Couldn't reach ${provider.label}. Check your connection.") }
-            catch (_: SocketTimeoutException) { throw LlmException("${provider.label} took too long to answer.") }
+            catch (_: UnknownHostException) { throw LlmException("Couldn't reach ${provider.label}. Check your connection.", failure = Failure.NETWORK) }
+            catch (_: SocketTimeoutException) { throw LlmException("${provider.label} took too long to answer.", failure = Failure.NETWORK) }
             catch (e: IOException) {
-                if (attempt >= 1) throw LlmException("Lost the connection to ${provider.label}.")
+                if (attempt >= minOf(1, retries)) throw LlmException("Lost the connection to ${provider.label}.", failure = Failure.NETWORK)
                 500L
             }
             attempt++
             pause(failure)
         }
+    }
+
+    private fun failed(reply: HttpReply): LlmException {
+        val failure = Failure.of(reply.status, reply.body)
+        val until = if (failure == Failure.LIMIT) Limits.until(provider, reply.body, reply.retryAfter, now()) else null
+        return LlmException(explain(reply), reply.status, failure, until)
     }
 
     private fun explain(reply: HttpReply): String {
@@ -227,8 +242,7 @@ internal class LlmClient(
     private fun parse(body: JSONObject): String {
         // OpenRouter can report an upstream failure inside a successful reply.
         body.optJSONObject("error")?.let {
-            val status = it.optInt("code")
-            throw LlmException(explain(HttpReply(status, body.toString())), status)
+            throw failed(HttpReply(it.optInt("code"), body.toString()))
         }
         var stop = ""
         val text = when (provider.wire) {
@@ -246,7 +260,7 @@ internal class LlmClient(
             else -> {
                 val choice = body.optJSONArray("choices")?.optJSONObject(0) ?: throw LlmException("The server returned no answer.")
                 choice.optJSONObject("error")?.let {
-                    throw LlmException(explain(HttpReply(it.optInt("code"), choice.toString())), it.optInt("code"))
+                    throw failed(HttpReply(it.optInt("code"), choice.toString()))
                 }
                 stop = choice.text("finish_reason").orEmpty()
                 val message = choice.optJSONObject("message")
@@ -255,15 +269,15 @@ internal class LlmClient(
             }
         }
         if (text.isNotBlank()) return text
-        throw LlmException(when (stop.lowercase()) {
-            "length", "max_tokens" -> "The model used its whole answer on thinking. Try a faster model."
-            "refusal", "safety", "content_filter", "prohibited_content", "blocklist" -> "The model declined this request."
-            else -> "The model returned an empty answer."
-        })
+        throw when (stop.lowercase()) {
+            "length", "max_tokens" -> LlmException("The model used its whole answer on thinking. Try a faster model.")
+            "refusal", "safety", "content_filter", "prohibited_content", "blocklist" ->
+                LlmException("The model declined this request.", failure = Failure.DECLINED)
+            else -> LlmException("The model returned an empty answer.")
+        }
     }
 
     companion object {
-        private const val RETRIES = 3
         private const val MAX_WAIT_MS = 20_000L
 
         internal fun refusesImages(status: Int, detail: String) = status in listOf(400, 404, 415, 422, 500) &&

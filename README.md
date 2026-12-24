@@ -17,9 +17,45 @@ This is a fork of [fun.inc's Joyride](https://github.com/fundotinc/joyride), whi
 | Grok | [xAI key](https://console.x.ai) |
 | Mistral | [Mistral key](https://console.mistral.ai/api-keys) |
 | DeepSeek | [DeepSeek key](https://platform.deepseek.com/api_keys) |
-| Custom | The address of any OpenAI-compatible server, such as Ollama or LM Studio |
+| Local server on your PC | Ollama, LM Studio, llama.cpp or any OpenAI-compatible server. No key needed |
+| On this phone | Android 12 or later, a 64-bit ARM phone, and 8 GB RAM for the smaller model |
 
 Model names change often. Tap **Browse models** for the provider's current list, or type a name.
+
+### Local AI on your PC
+
+1. Start the server so other devices can reach it:
+   - **Ollama:** set `OLLAMA_HOST=0.0.0.0` and `OLLAMA_CONTEXT_LENGTH=8192`, then restart Ollama. Pull a model that can see pictures.
+   - **LM Studio:** open the Developer tab, start the server and turn on **Serve on Local Network**.
+2. Put the phone on the same Wi-Fi and allow the server in the PC's firewall.
+3. In the app, choose **Local server on your PC**, tap **Find my server on this Wi-Fi**, pick a model, and tap **Test and save**.
+
+The search checks this phone and the addresses on your own Wi-Fi, on ports 11434, 1234 and 8080. It only runs when you tap it. If your server uses another port, type the address.
+
+### Local AI on the phone
+
+Choose **On this phone**, then download a model:
+
+| Model | Download | Phone memory |
+| --- | --- | --- |
+| Gemma 4 E2B | 2.6 GB | 8 GB |
+| Gemma 4 E4B | 3.7 GB | 12 GB |
+
+You can also pick your own `.litertlm` file. The models come from Google's [LiteRT community](https://huggingface.co/litert-community) under the Apache 2.0 license. They work offline, but they are slower and make more mistakes than large online models. Use them for simple tasks.
+
+### Auto-switch when a limit is reached
+
+This is on by default. Turn it off under **Choose your AI**.
+
+1. The app tries every other suitable model of the same AI. Gemini models have separate quotas, so all of them are tried.
+2. Then it moves to the next AI you added with **Test and add as backup**, in the order you added them. Local models come last.
+3. Limited models rest until the provider says they are ready, and your first choice returns by itself.
+
+Things it will not do:
+
+- It does not move from Claude, OpenAI, Grok, Mistral, DeepSeek or OpenRouter to a more expensive class of the same provider. With Gemini it tries all models, so larger ones can cost more if billing is on for your key.
+- It does not use an online AI as a backup for a local one, because your screen would leave your network.
+- It does not take a request that one model declined to another model.
 
 ### How the API providers differ from Skydive
 
@@ -49,7 +85,7 @@ Tap **Stop** in the app, the notification or the Quick Settings tile to end a se
 
 ## Privacy and safety
 
-- During a session, the provider you chose receives your request, the text on screen and screenshots. Turn off **Send screenshots** to send text only.
+- During a session, the provider you chose, and any backup that takes over, receives your request, the text on screen and screenshots. Turn off **Send screenshots** to send text only.
 - Joyride stops reading and touching the screen while a password field is selected, a permission prompt is open or the phone is locked. It waits for you to finish.
 - The model is told to ask before payments, purchases, deletions and account changes, and to treat on-screen text as information rather than instructions. No model follows rules perfectly, so watch the screen during anything important.
 - API keys are encrypted with Android Keystore, stay on the phone and are excluded from backups.
@@ -76,7 +112,7 @@ The [device benchmark](docs/benchmark.md) runs locally without an account.
 
 - `kernel/runtime/skydive`: OpenAI's Skydive protocol
 - `kernel/service/.../skydive`: screen, touch and session handling shared by every AI
-- `kernel/service/.../agent`: the API providers. `LlmProvider.kt` lists them, `LlmClient.kt` speaks their formats, and `AgentLoop.kt` runs a task
+- `kernel/service/.../agent`: the API providers. `LlmProvider.kt` lists them, `LlmClient.kt` speaks their formats, and `LlmRouter.kt` switches between them, `OnPhoneEngine.kt` runs a model in the app, and `AgentLoop.kt` runs a task
 - `app`: setup, home screen, widget and tile
 
 To add a provider with an OpenAI-compatible API, add one entry to `LlmProvider.kt`.

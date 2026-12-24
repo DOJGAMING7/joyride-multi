@@ -69,9 +69,9 @@ class AgentLoopTest {
     private fun loop(phone: Phone, replies: List<String>, seen: MutableList<List<Message>> = mutableListOf(),
                      steps: Int = 60, blocked: Long = 0): AgentLoop {
         val queue = ArrayDeque(replies)
-        return AgentLoop(phone, false, steps, blocked) { _, messages ->
+        return AgentLoop(phone, steps, blocked) { messages ->
             seen += messages.toList()
-            if (queue.size > 1) queue.removeFirst() else queue.first()
+            Reply(if (queue.size > 1) queue.removeFirst() else queue.first(), false)
         }
     }
 
@@ -92,6 +92,14 @@ class AgentLoopTest {
             assertEquals(1, messages.count { "[1] button" in it.text })
         }
         assertTrue(seen.last().first().text.contains("set an alarm"))
+    }
+
+    @Test fun aSwitchedModelsOwnScaleIsUsedForThatStep() = runBlocking {
+        val phone = Phone()
+        val replies = ArrayDeque(listOf(Reply("""{"action":"tap","x":500,"y":500}""", true),
+            Reply("""{"action":"tap","x":500,"y":500}""", false), Reply("""{"action":"done"}""", false)))
+        AgentLoop(phone, blockedMs = 0) { replies.removeFirst() }.run("x")
+        assertEquals(listOf(270 to 600, 500 to 500), phone.acts.map { (it as AgentAction.Tap).at.x to it.at.y })
     }
 
     @Test fun anAnswerContinuesTheTaskThatAskedForIt() = runBlocking {

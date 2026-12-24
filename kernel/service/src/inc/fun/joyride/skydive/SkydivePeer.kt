@@ -60,16 +60,21 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
     @Volatile private var exchange: SkydiveSignaling? = null
     @Volatile private var closed = false
     @Volatile private var live = false
+    // The screen sharing grant is spent once the capturer takes it.
+    @Volatile private var sharing = false
     private val calls = SkydiveCalls(owner, ::send, ::activate, { outcome ->
         when (outcome) {
             SkydiveCalls.Outcome.FINISHED -> finish(null)
             SkydiveCalls.Outcome.FAILED -> finish("Session declined or interrupted")
             SkydiveCalls.Outcome.ACCESS_DENIED -> finish("Skydive access denied", denied = true)
-            SkydiveCalls.Outcome.LIMITED -> finish(USAGE_LIMIT_MESSAGE)
+            SkydiveCalls.Outcome.LIMITED -> limited()
         }
     }, owner::dispatch)
     private fun finish(reason: String?, denied: Boolean = false) {
         main.post { if (!closed) owner.end(reason, accessDenied = denied) }
+    }
+    private fun limited() {
+        main.post { if (!closed) owner.skydiveLimited(USAGE_LIMIT_MESSAGE, sharing) }
     }
     private fun send(text: String) {
         if (closed) return
@@ -183,7 +188,7 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
                 Description().also { peer.setRemoteDescription(it,
                     SessionDescription(SessionDescription.Type.ANSWER, answer.sdp())) }.await()
             } catch (e: SkydiveSignaling.Status) {
-                if (e.usageLimited()) finish(USAGE_LIMIT_MESSAGE)
+                if (e.usageLimited()) limited()
                 else finish("Skydive HTTP ${e.code} ${e.category}".trimEnd(), e.accessDenied())
             } catch (e: Exception) {
                 Log.w("Joyride", "$stage failed: " + e.javaClass.simpleName)
@@ -210,6 +215,7 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
         scope.launch {
             try {
                 if (closed) return@launch
+                sharing = true
                 val capturer = ScreenCapturerAndroid(permission, object : MediaProjection.Callback() {
                     override fun onStop() = finish(null)
                     override fun onCapturedContentResize(width: Int, height: Int) {

@@ -6,3 +6,8 @@
 -keepclasseswithmembers,includedescriptorclasses class org.jni_zero.** {
     @org.jni_zero.CalledByNative *;
 }
+
+# LiteRT-LM's native library creates and reads its Kotlin classes by name.
+-keep class com.google.ai.edge.litertlm.** { *; }
+-dontwarn com.google.ai.edge.litertlm.**
+-dontwarn kotlin.reflect.jvm.internal.**
