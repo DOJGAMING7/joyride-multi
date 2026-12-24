@@ -1,0 +1,7 @@
+Ask Joyride Multi to open an app, scroll a page or complete a task. Speak, or type what you want. A pointer shows where it is working.
+
+Choose the AI: ChatGPT Skydive, Claude, Gemini, OpenRouter, OpenAI, Groq, Grok, Mistral, DeepSeek, or your own OpenAI-compatible server. API providers need your own key and may charge for use.
+
+Joyride Multi uses Android Accessibility to read screen content, tap, scroll and type on your behalf. During a session, screen content is sent to the AI you chose. With ChatGPT Skydive, microphone audio is sent too. Tap Stop to end sharing.
+
+Requires Android 8.0 or later. Based on Joyride by fun.inc. Not affiliated with any AI provider.

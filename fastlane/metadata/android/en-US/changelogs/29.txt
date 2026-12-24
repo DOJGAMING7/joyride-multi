@@ -1,0 +1,3 @@
+- Choose Claude, Gemini, OpenRouter, OpenAI, Groq, Grok, Mistral, DeepSeek or your own server
+- Type a task instead of speaking
+- Works on Android 8.0 or later
