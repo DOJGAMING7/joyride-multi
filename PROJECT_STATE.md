@@ -23,7 +23,7 @@ Fork: `DOJGAMING7/joyride-multi` (`main`); local clone `/data/user/0/ai.antigem/
 
 ## PENDING
 - CI fix #1 (run 51659445380): 6 Kotlin compile errors fixed cleanly — missing `InputType` import in `SetupViews.kt`, missing `Compat` import in `WebSearch.kt`, `JoyOverlayCanvas.setEnabled` hiding `View.setEnabled` (renamed `setDrawEnabled`), recursive property type in `PipBar.lock` (explicit `Button` type), `GestureDescription.Builder.strokeCount` unavailable (tracked locally in `SkydiveGesture.releaseFingers`). Re-pushed to `main` for the passing build.
-- Push `main` once → verify GitHub Actions `assembleRelease` / `testDebugUnitTest` → deliver APK artifact URL to user.
+- **CI GREEN**: run `51659921447` on commit `d1a7a93` — `assembleRelease`, `testDebugUnitTest`, `lintRelease`, `node --test` all passed. Release `v0.3.0-build.2`: `https://github.com/DOJGAMING7/joyride-multi/releases/download/v0.3.0-build.2/joyride-multi-0.3.0.apk` (debug-signed; uninstall previous build first). Artifact `joyride-multi-0.3.0`: `https://github.com/DOJGAMING7/joyride-multi/actions/runs/51659921447/artifacts/17798309044`. Raw manifest: `https://raw.githubusercontent.com/DOJGAMING7/joyride-multi/main/hot_modules/manifest.json` (HTTP 200). Note: fork push events did not auto-trigger Actions; workflow was dispatched manually with `gh workflow run build.yml --ref main`.
 - User live PASS test on phone:
   1. Settings ⚙️ → paste `https://raw.githubusercontent.com/DOJGAMING7/joyride-multi/main/hot_modules/manifest.json` → Install → Restart Engine.
   2. Type a task in the home box → Start → verify screen-share + PiP bar (steer, Touch-Shield lock, Stop).
