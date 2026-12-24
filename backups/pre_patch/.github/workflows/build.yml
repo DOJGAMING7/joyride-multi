@@ -1,0 +1,111 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write # Publishes the APK as a release.
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      HAS_KEY: ${{ secrets.SIGNING_KEY != '' && secrets.SIGNING_PASSWORD != '' }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Load signing key
+        if: env.HAS_KEY == 'true'
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: |
+          printf '%s' "$SIGNING_KEY" | base64 --decode > "$RUNNER_TEMP/release.p12"
+          echo "SKYDROID_STORE=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
+
+      # Gradle downloads the missing SDK platform and build tools by itself.
+      - name: Build
+        env:
+          SKYDROID_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleRelease
+
+      - name: Check and name the APK
+        id: apk
+        run: |
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/joyride-multi-$version.apk"
+          "$tools/apksigner" verify --verbose --print-certs "dist/joyride-multi-$version.apk"
+          (cd dist && sha256sum ./*.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: joyride-multi-${{ steps.apk.outputs.version }}
+          path: dist/
+
+      # A release gives a direct .apk link that a phone can open.
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.apk.outputs.version }}
+        run: |
+          if [ "$HAS_KEY" = true ]; then
+            note="Signed with this repository's key. Install it over the previous build."
+          else
+            note="Signed with a temporary debug key. Uninstall the previous build before installing this one."
+          fi
+          gh release create "v$VERSION-build.$GITHUB_RUN_NUMBER" dist/* --target "$GITHUB_SHA" --latest \
+            --title "Joyride Multi $VERSION (build $GITHUB_RUN_NUMBER)" \
+            --notes "Android 8.0 or later. $note"
+
+  # Reports problems without holding back an APK that already compiles.
+  checks:
+    name: Tests and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - run: node --test tests/*.test.mjs
+      - name: Unit tests
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon testDebugUnitTest
+      - name: Lint
+        continue-on-error: true
+        run: ./gradlew --no-daemon lintRelease
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: reports
+          path: app/build/reports/
+          if-no-files-found: ignore
