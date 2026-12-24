@@ -15,14 +15,17 @@ import inc.`fun`.joyride.skydive.SkydiveWindows
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Drives a session with a model reached by API key. Touches go through the same guarded gestures as Skydive. */
 internal class AgentPeer(
     private val owner: SkydiveForeground, private val ax: SkydiveWindows, private val task: String,
-    private val permission: Intent, @Volatile private var size: Pair<Int, Int>, plan: LlmPlan,
+    private val permission: Intent, @Volatile private var size: Pair<Int, Int>, private val plan: LlmPlan,
 ) : SessionPeer {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val settings = JoySettings(owner.applicationContext)
+    @Volatile private var lastLook: Look? = null
     private val router = LlmRouter(plan, LlmSettings(owner.applicationContext), open = { config ->
         openRunner(owner.applicationContext, config, patient = !plan.autoSwitch)
     }, models = { LlmClient(it, retries = 0).models() }, switched = { from, to, why ->
@@ -32,10 +35,14 @@ internal class AgentPeer(
     private val speech = AgentVoice(owner.applicationContext, plan.main.speak)
     private val recording = MutableStateFlow(false)
     private val phone = Phone()
-    private val loop = AgentLoop(phone) { messages ->
+    private val loop = AgentLoop(phone, onFailure = { reason ->
+        val pkg = lastLook?.app.orEmpty()
+        settings.saveLesson(pkg, reason)
+    }) { messages ->
         // The call blocks. close() cancels it, so ending a session never waits for a reply.
         withContext(Dispatchers.IO) {
-            val answer = router.complete({ AgentLoop.system(AgentLoop.usesGrid(it.model)) }, messages)
+            val extra = settings.contextFor(lastLook?.app.orEmpty())
+            val answer = router.complete({ AgentLoop.system(AgentLoop.usesGrid(it.model), extra) }, messages)
             Reply(answer.text, AgentLoop.usesGrid(answer.config.model))
         }
     }
@@ -105,6 +112,40 @@ internal class AgentPeer(
     // Every action already rechecks the window. There is no queued input to discard.
     override fun interrupt() {}
 
+    override fun steer(text: String) = loop.steer(text)
+
+    override suspend fun askVision(prompt: String): String = withContext(Dispatchers.IO) {
+        val messages = listOf(Message(Role.USER, prompt.take(8000), lastLook?.image))
+        val extra = settings.contextFor(lastLook?.app.orEmpty())
+        router.complete({ AgentLoop.system(AgentLoop.usesGrid(it.model), extra) }, messages).text
+    }
+
+    /** Runs parallel text-only sub-agents against fast non-vision models in the saved pool. */
+    override suspend fun askTextParallel(prompts: List<String>): String = withContext(Dispatchers.IO) {
+        if (prompts.isEmpty()) return@withContext "[]"
+        val textConfigs = plan.configs.filter {
+            !it.vision || settings.capability(it.provider.id, it.model) == "text"
+        }
+        val pool = textConfigs.ifEmpty { listOf(plan.main) }
+        val answers = coroutineScope {
+            prompts.take(8).mapIndexed { index, prompt ->
+                async {
+                    val cfg = pool[index % pool.size]
+                    val runner = openRunner(owner.applicationContext, cfg, patient = false)
+                    try {
+                        runner.complete("Answer briefly and directly, with no JSON or preamble.",
+                            listOf(Message(Role.USER, prompt.take(8000))))
+                    } catch (e: Exception) {
+                        "Error: ${e.message ?: e.javaClass.simpleName}"
+                    } finally {
+                        runner.cancel()
+                    }
+                }
+            }.awaitAll()
+        }
+        JSONArray(answers).toString()
+    }
+
     override fun setRecording(enabled: Boolean, applied: () -> Unit) {
         recording.value = enabled
         if (!enabled) speech.stopListening()
@@ -169,7 +210,9 @@ internal class AgentPeer(
                 }
                 val late = SystemClock.uptimeMillis() > until
                 if (seen != null && (shot != null || !sees || late)) {
-                    return Look(seen.scene.app, picture.first, picture.second, text.nodes.keys, text.listing, shot?.jpeg, seen)
+                    val look = Look(seen.scene.app, picture.first, picture.second, text.nodes.keys, text.listing, shot?.jpeg, seen)
+                    lastLook = look
+                    return look
                 }
                 if (late) return null
                 delay(300)
@@ -199,6 +242,8 @@ internal class AgentPeer(
                 is AgentAction.Swipe -> if (drag(action.x, action.y, action.toX, action.toY, seen)) null else MOVED
                 is AgentAction.Global -> global(action.name)
                 is AgentAction.OpenApp -> open(action.name)
+                is AgentAction.MultiTouch -> if (send("multi_touch", JSONObject(action.strokesJson), seen,
+                    keyboard = false)) null else "The multi-cursor request was rejected."
                 else -> null
             }
             delay(if (action is AgentAction.OpenApp) 1600L else 800L)

@@ -11,3 +11,8 @@
 -keep class com.google.ai.edge.litertlm.** { *; }
 -dontwarn com.google.ai.edge.litertlm.**
 -dontwarn kotlin.reflect.jvm.internal.**
+
+# QuickJS JNI resolves binding interfaces and coroutine continuations by reflection.
+-keep class com.dokar.quickjs.** { *; }
+-keep interface com.dokar.quickjs.** { *; }
+-dontwarn com.dokar.quickjs.**

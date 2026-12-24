@@ -1,0 +1,14 @@
+{
+  "name": "Joyride Self-Learning Core",
+  "version": "1.0.0",
+  "description": "Hot-reloadable native bridge modules: 10 cursors, overlay canvas, playbook memory, parallel AI and web lookup.",
+  "autorun": false,
+  "entry": "core/bridge.js",
+  "files": [
+    "config/learning.json",
+    "core/playbook.js",
+    "core/cursors.js",
+    "core/parallel.js",
+    "core/bridge.js"
+  ]
+}

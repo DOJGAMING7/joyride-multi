@@ -18,6 +18,7 @@ internal sealed class AgentAction {
     class Say(val text: String) : AgentAction()
     class Ask(val text: String) : AgentAction()
     class Done(val text: String, val success: Boolean) : AgentAction()
+    class MultiTouch(val strokesJson: String) : AgentAction()
 }
 
 /** A decoded reply. The note is the model's own one-line reason, shown as a caption. */
@@ -67,6 +68,11 @@ internal object ActionParser {
         in globals -> AgentAction.Global(name)
         "open_app", "launch_app" -> AgentAction.OpenApp(text(p, name, 100, "app", "app_name", "name", "text"))
         "wait" -> AgentAction.Wait((number(p, "seconds") ?: 2).coerceIn(1, 10))
+        "multi_touch", "multi_tap" -> {
+            val strokes = p.optJSONArray("strokes")
+                ?: throw InvalidAction("\"multi_touch\" needs a \"strokes\" array of up to 10 fingers.")
+            AgentAction.MultiTouch(JSONObject().put("strokes", strokes).toString())
+        }
         "say" -> AgentAction.Say(text(p, name, 1000))
         "ask" -> AgentAction.Ask(text(p, name, 1000, "text", "question"))
         "done", "finish" -> AgentAction.Done((p.opt("text") as? String ?: p.opt("message") as? String).orEmpty()

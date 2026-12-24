@@ -153,24 +153,6 @@ class SetupTest {
         }
     }
 
-    @Test fun homeCreditLinksOnlyFunIncToItsProfile() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            var opened: Intent? = null
-            val host = object : ContextWrapper(context) {
-                override fun startActivity(intent: Intent) { opened = intent }
-            }
-            val credit = HomeView(host, {}, {}, {}).descendants().filterIsInstance<TextView>()
-                .single { it.text.toString() == "An experiment by fun.inc\nNot affiliated with OpenAI" }
-            val text = credit.text as Spanned
-            val link = credit.urls.single()
-            assertEquals("fun.inc", text.toString().substring(text.getSpanStart(link), text.getSpanEnd(link)))
-            assertTrue(credit.movementMethod is LinkMovementMethod)
-            link.onClick(credit)
-            assertEquals(Intent.ACTION_VIEW, opened?.action)
-            assertEquals("https://x.com/fundotinc", opened?.dataString)
-        }
-    }
-
     @Test fun openingThePackageSurvivesRecreationAndRequiresSignIn() = withSetup(false, false) {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { a ->

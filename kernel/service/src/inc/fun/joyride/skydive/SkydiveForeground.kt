@@ -16,6 +16,9 @@ import inc.`fun`.joyride.MainActivity
 import inc.`fun`.joyride.R
 import inc.`fun`.joyride.StartWidget
 import inc.`fun`.joyride.agent.AgentPeer
+import inc.`fun`.joyride.agent.HotEngine
+import inc.`fun`.joyride.agent.HotModules
+import inc.`fun`.joyride.agent.JoySettings
 import inc.`fun`.joyride.agent.LlmPlan
 import inc.`fun`.joyride.agent.LlmSettings
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -91,6 +94,8 @@ class SkydiveForeground : android.app.Service() {
         try {
             screen = Compat.screenBounds(ax)
             controls = SkydiveOverlays(ax, timing.getJSONObject("overlay").getLong("announcementMs"))
+            controls?.applySettings()
+            Thread { HotEngine.restart(this) }.start()
             gesture = SkydiveGesture(ax, screen, controls!!, timing.getJSONObject("input").getLong("skydiveHoldMs"))
             MainActivity.update(getString(R.string.connecting))
             StartWidget.refresh(this)
@@ -109,6 +114,7 @@ class SkydiveForeground : android.app.Service() {
         if (active !== this) return
         main.removeCallbacks(deadline)
         controls?.connected(voice)
+        controls?.applySettings()
         if (voice) microphone?.connect() else MainActivity.update(getString(R.string.working))
         observe()
         Log.i("Joyride", "Connected in ${SystemClock.elapsedRealtime()-start} ms")
@@ -133,6 +139,31 @@ class SkydiveForeground : android.app.Service() {
     internal fun setMicrophoneMuted(value: Boolean) {
         if (active === this) microphone?.mute(value)
     }
+
+    /** Mid-task instruction from the floating PiP bar or a hot module. */
+    fun steer(text: String) {
+        if (active !== this || text.isBlank()) return
+        peer?.steer(text.take(2000))
+        caption("Steer: " + text.take(100))
+    }
+
+    fun setTouchLock(on: Boolean) {
+        if (active !== this) return
+        JoySettings(this).touchShield = on
+        controls?.setTouchLock(on)
+    }
+
+    fun restartEngine(): String {
+        val result = HotEngine.restart(this)
+        caption("Engine: $result")
+        return result
+    }
+
+    suspend fun askVision(prompt: String): String =
+        if (active === this) peer?.askVision(prompt) ?: "No active AI session." else "No active session."
+
+    suspend fun askTextParallel(prompts: List<String>): String =
+        if (active === this) peer?.askTextParallel(prompts) ?: "[]" else "[]"
 
     private fun captureSize() = SkydiveVideo.captureSize(screen.width(), screen.height())
 
@@ -212,6 +243,38 @@ class SkydiveForeground : android.app.Service() {
             gesture?.cancel(p.optLong("gesture_id", -1))
             return done(true)
         }
+        val passive = method.startsWith("overlay_") || method == "touch_lock" || method == "multi_touch" ||
+            method == "steer" || method == "task_launch" || method == "hot_reload" || method == "js_call"
+        if (passive) {
+            when (method) {
+                "overlay_line", "overlay_circle", "overlay_ripple", "overlay_finger", "overlay_thinking" -> {
+                    val cw = if (w != 0) w else screen.width()
+                    val ch = if (h != 0) h else screen.height()
+                    controls?.canvasLayer()?.from(p, cw, ch)
+                    done(true)
+                }
+                "overlay_clear" -> done(controls?.canvasLayer()?.let { it.clear(); true } == true)
+                "touch_lock" -> { setTouchLock(p.optBoolean("enabled", true)); done(true) }
+                "multi_touch" -> {
+                    observe()
+                    if (target == null) return done(false)
+                    controls?.yieldTouch(60)
+                    gesture!!.multiTouch(p) { ok -> done(ok); controls?.yieldTouch(50) }
+                }
+                "steer" -> { steer(p.optString("text")); done(true) }
+                "task_launch" -> { MainActivity.launchTask(p.optString("text")); done(true) }
+                "hot_reload" -> { Thread { HotEngine.restart(this) }.start(); done(true) }
+                "js_call" -> {
+                    val code = p.optString("code")
+                    Thread {
+                        val result = HotEngine.evaluate(code, "bridge.js")
+                        main.post { caption(result.take(140)); done(true) }
+                    }.start()
+                }
+                else -> done(false)
+            }
+            return
+        }
         observe()
         val window = target ?: return done(false)
         if (p.optLong("input_window", -1) != generation || w == 0) return done(false)
@@ -233,7 +296,10 @@ class SkydiveForeground : android.app.Service() {
                     }
                     else -> SkydiveEditor.apply(ax, window, p, null)
                 })
-                else -> gesture!!.apply(method, p, w, h, done)
+                else -> {
+                    controls?.yieldTouch(60)
+                    gesture!!.apply(method, p, w, h) { ok -> done(ok); controls?.yieldTouch(50) }
+                }
             }
         } catch (_: Exception) { done(false) }
     }

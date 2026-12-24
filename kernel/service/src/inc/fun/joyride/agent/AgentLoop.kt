@@ -30,10 +30,18 @@ internal class AgentLoop(
     private val phone: AgentPhone,
     private val maxSteps: Int = 60,
     private val blockedMs: Long = 60_000L,
+    /** Called when a repeated step or bad reply reveals a lesson worth remembering. */
+    private val onFailure: suspend (String) -> Unit = {},
     /** The model can change between steps. Whoever answers picks the matching instructions. */
     private val ask: suspend (List<Message>) -> Reply,
 ) {
     private val history = mutableListOf<Message>()
+    private val steers = ArrayDeque<String>()
+
+    /** Live mid-task instruction from the floating PiP bar; applied on the next step. */
+    fun steer(text: String) {
+        if (text.isNotBlank()) steers.addLast(text.take(2000))
+    }
     // The task that is waiting for the user's answer.
     private var open: String? = null
 
@@ -46,6 +54,9 @@ internal class AgentLoop(
         var last = ""
         var repeats = 0
         repeat(maxSteps) { step ->
+            while (steers.isNotEmpty()) {
+                report += "\n\nUser's newest instruction (follow this first): " + steers.removeFirst()
+            }
             val look = visible() ?: return Outcome.Failed("I can't use this screen. Finish it yourself, then ask me again.")
             val prompt = buildString {
                 append(report).append("\n\n")
@@ -59,7 +70,10 @@ internal class AgentLoop(
             val next = try {
                 ActionParser.parse(reply.text, ActionParser.Frame(look.width, look.height, look.elements, reply.normalized))
             } catch (e: InvalidAction) {
-                if (++mistakes >= 4) return Outcome.Failed("This model didn't follow the control format. Try another model.")
+                if (++mistakes >= 4) {
+                    onFailure("Model did not follow the control format on ${look.app}: ${e.message}")
+                    return Outcome.Failed("This model didn't follow the control format. Try another model.")
+                }
                 report = "That reply could not be used: ${e.message}"
                 return@repeat
             }
@@ -89,8 +103,14 @@ internal class AgentLoop(
             val signature = describe(next.action) + "|" + look.listing.hashCode()
             repeats = if (signature == last) repeats + 1 else 0
             last = signature
-            if (repeats >= 5) return Outcome.Failed("I got stuck repeating the same step.")
-            if (repeats >= 2) report += " You have repeated this step without any change. Try something different."
+            if (repeats >= 2) {
+                onFailure("On ${look.app}, repeated $signature without any screen change; choose another control or anchor.")
+                report += " You have repeated this step without any change. Try something different."
+            }
+            if (repeats >= 5) {
+                onFailure("On ${look.app}, got stuck in a loop repeating $signature; avoid this action next time.")
+                return Outcome.Failed("I got stuck repeating the same step.")
+            }
         }
         return Outcome.Failed("I stopped after $maxSteps steps. Ask again to continue.")
     }
@@ -123,6 +143,7 @@ internal class AgentLoop(
         is AgentAction.OpenApp -> "open ${action.name}"
         is AgentAction.Say -> "say"
         is AgentAction.Wait -> "wait"
+        is AgentAction.MultiTouch -> "multitouch"
         else -> ""
     }
 
@@ -135,8 +156,9 @@ internal class AgentLoop(
             return "gemini" in name || "gemma" in name || Regex("qwen-?3").containsMatchIn(name)
         }
 
-        fun system(normalized: Boolean) = """
+        fun system(normalized: Boolean, extra: String = "") = """
 You are Joy, an assistant that operates the user's Android phone for them. You see the current screen as a list of items and usually a screenshot. Reply with exactly one JSON object, the next single action, and no other text.
+${if (extra.isNotEmpty()) "\n$extra\n" else ""}
 
 Actions:
 {"thought":"why, in a few words","action":"tap","element":12}
@@ -146,6 +168,7 @@ Actions:
 {"action":"key","key":"enter"}  enter, backspace, delete, tab, left, right, up, down
 {"action":"scroll","direction":"down","element":7}  down shows content further below; element is optional
 {"action":"swipe","x":270,"y":900,"to_x":270,"to_y":300}
+{"action":"multi_touch","strokes":[{"id":1,"x":200,"y":400,"hold":true},{"id":2,"x":750,"y":400,"to_x":750,"to_y":650,"duration":120}]}  up to 10 fingers, ALWAYS on a 0 to 1000 grid
 {"action":"open_app","app":"Clock"}  the fastest way to start any app
 {"action":"back"}  also "home", "recents", "notifications", "quick_settings"
 {"action":"wait","seconds":2}  while something loads

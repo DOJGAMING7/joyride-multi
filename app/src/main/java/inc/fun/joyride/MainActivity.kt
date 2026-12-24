@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
     private val authTab = AuthTabIntent.registerActivityResultLauncher(this) { result ->
         if (result.resultCode == AuthTabIntent.RESULT_CANCELED) cancelCallback?.invoke()
     }
-    private enum class Page { WELCOME, SIGN_IN, PROVIDER, ACCESS, HOME }
+    private enum class Page { WELCOME, SIGN_IN, PROVIDER, ACCESS, HOME, SETTINGS }
     private val login by lazy { ChatLogin(applicationContext) }
     private val llm by lazy { LlmSettings(applicationContext) }
     private val usesChatGpt get() = llm.provider == LlmProvider.CHATGPT
@@ -144,7 +144,12 @@ class MainActivity : ComponentActivity() {
             Page.ACCESS -> SetupView(this, true, ::goBack, ::enableAccess, ::skip)
             Page.HOME -> HomeView(this, {
                 if (live) SkydiveForeground.active?.end() else startVoice()
-            }, ::options, { browse(Uri.parse("https://discord.gg/qYBbGmwBhr")) }, ::chooseProvider, ::typeTask)
+            }, ::options, { show(Page.SETTINGS) }, ::chooseProvider, ::startTask)
+            Page.SETTINGS -> SettingsView(this, llm, object : SettingsView.Actions {
+                override fun back() = show(Page.HOME)
+                override fun chooseProvider() = this@MainActivity.chooseProvider()
+                override fun changed() = refresh()
+            })
         }
         pages.addView(screen, MATCH_PARENT, MATCH_PARENT)
         if (intro != null) {
@@ -156,7 +161,7 @@ class MainActivity : ComponentActivity() {
                 .withEndAction { pages.removeView(intro) }.start()
         }
         container.scrollTo(0, 0)
-        back.isEnabled = next == Page.SIGN_IN || next == Page.PROVIDER || next == Page.ACCESS
+        back.isEnabled = next == Page.SIGN_IN || next == Page.PROVIDER || next == Page.ACCESS || next == Page.SETTINGS
         refresh()
     }
 
@@ -164,6 +169,7 @@ class MainActivity : ComponentActivity() {
         when (page) {
             Page.SIGN_IN -> { unwrapped = true; show(Page.WELCOME) }
             Page.PROVIDER -> show(if (ready && setup.getBoolean("finished", false)) Page.HOME else Page.SIGN_IN)
+            Page.SETTINGS -> show(Page.HOME)
             Page.ACCESS -> {
                 if (accessStep != AccessStep.INTRO && controlsEnabled) return finishSetup()
                 when (accessStep) {
@@ -423,26 +429,6 @@ class MainActivity : ComponentActivity() {
             requestPermissions(arrayOf(permission), LOCAL_NETWORK)
     }
 
-    private fun typeTask() {
-        if (live || pendingStart || usesChatGpt) return
-        val input = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
-                InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            maxLines = 6
-            setHint(R.string.task_hint)
-        }
-        val body = FrameLayout(this).apply {
-            setPadding(dp(20), dp(8), dp(20), 0)
-            addView(input, MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-        dialog = AlertDialog.Builder(this).setTitle(R.string.type_task).setView(body)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.start_task) { _, _ ->
-                val task = input.text.toString().trim().take(4000)
-                if (task.isNotEmpty()) startTask(task)
-            }.show()
-    }
-
     private fun showAccessGuide() {
         accessStep = AccessStep.GUIDE
         refresh()
@@ -532,6 +518,10 @@ class MainActivity : ComponentActivity() {
             popup = options
             return options.show()
         }
+        options.menu.add("Settings ⚙").setOnMenuItemClickListener {
+            show(Page.SETTINGS)
+            true
+        }
         options.menu.add(R.string.add_widget).setOnMenuItemClickListener {
             addWidget()
             true
@@ -574,6 +564,13 @@ class MainActivity : ComponentActivity() {
 
     private fun startVoice() = startTask("")
 
+    /** Typed task launched from a hot module or the native bridge. */
+    internal fun launchTask(text: String) {
+        if (text.isBlank()) return
+        if (page != Page.HOME) show(Page.HOME)
+        startTask(text.take(4000))
+    }
+
     /** An empty task is a voice session. */
     private fun startTask(task: String) {
         if (page != Page.HOME || accessDenied || signing || live || pendingStart) return
@@ -587,8 +584,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestVoicePermissions() {
-        if (pendingTask.isNotEmpty()) share()
-        else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+        // Typed tasks never ask for the microphone. Voice is strictly opt-in.
+        if (pendingTask.isNotEmpty()) return share()
+        if (!JoySettings(this).voiceEnabled) {
+            pendingStart = false
+            message = "Type a task above to begin, or enable Voice in Settings ⚙."
+            return refresh()
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MICROPHONE)
         else share()
     }
@@ -703,6 +706,13 @@ class MainActivity : ComponentActivity() {
         fun update(text: String? = null) {
             if (text != null) message = text
             visible.value?.refresh()
+        }
+
+        /** Launch a typed task from a hot module or the native bridge. */
+        fun launchTask(text: String) {
+            if (text.isBlank()) return
+            val activity = visible.value ?: return
+            activity.runOnUiThread { activity.launchTask(text) }
         }
     }
 }

@@ -16,6 +16,7 @@ internal class SkydiveGesture(private val ax: SkydiveWindows, private val screen
     private val main = Handler(Looper.getMainLooper())
     private var held: Touch? = null
     private var lastId = 0L
+    private val fingers = mutableMapOf<Int, StrokeDescription>()
 
     private inner class Touch(val id: Long, var x: Float, var y: Float) {
         var stroke = StrokeDescription(at(x, y), 0, 16, true)
@@ -45,12 +46,56 @@ internal class SkydiveGesture(private val ax: SkydiveWindows, private val screen
         }
     }
 
+    /** F1-F10: up to 10 simultaneous strokes. Coordinates are 0..1000 normalized grid. */
+    fun multiTouch(p: JSONObject, done: (Boolean) -> Unit) {
+        val strokes = p.optJSONArray("strokes") ?: return done(false)
+        val count = minOf(strokes.length(), 10)
+        if (count == 0) return done(false)
+        val sx = screen.width() / 1000f
+        val sy = screen.height() / 1000f
+        val builder = GestureDescription.Builder()
+        var added = 0
+        for (i in 0 until count) {
+            val s = strokes.optJSONObject(i) ?: continue
+            val id = s.optInt("id", i + 1).coerceIn(1, 10)
+            val x = s.optDouble("x", 500.0).toFloat() * sx
+            val y = s.optDouble("y", 500.0).toFloat() * sy
+            if (!screen.contains(x.toInt(), y.toInt())) continue
+            val phase = s.optString("phase", "down")
+            if (phase == "up") {
+                val heldStroke = fingers.remove(id)
+                if (heldStroke != null) {
+                    builder.addStroke(heldStroke.continueStroke(at(x, y), 0, 1, false))
+                    added++
+                }
+                continue
+            }
+            val toX = if (s.has("to_x")) s.optDouble("to_x", 500.0).toFloat() * sx else x
+            val toY = if (s.has("to_y")) s.optDouble("to_y", 500.0).toFloat() * sy else y
+            val path = if (toX == x && toY == y) at(x, y) else at(x, y).apply { lineTo(toX, toY) }
+            val duration = s.optLong("duration", 90L).coerceIn(16L, 2_000L)
+            val delay = s.optLong("delay", 0L).coerceIn(0L, 300L)
+            val hold = s.optBoolean("hold", false)
+            val stroke = StrokeDescription(path, delay, duration, hold)
+            if (hold) fingers[id] = stroke
+            // Zero-travel spawn: a fresh stroke at the target teleports the cursor there.
+            if (s.optBoolean("spawn", true)) overlay.canvasLayer().finger(id,
+                s.optDouble("x", 500.0).toFloat(), s.optDouble("y", 500.0).toFloat())
+            overlay.point(x, y, true, 120)
+            builder.addStroke(stroke)
+            added++
+        }
+        if (added == 0 && fingers.isEmpty()) return done(false)
+        dispatch(builder.build(), done)
+    }
+
     fun cancel(id: Long? = null) {
         // A cancel may arrive before its down, or after a later gesture has begun.
         if (id != null) {
             if (id < lastId) return
             lastId = id
         }
+        releaseFingers()
         val touch = held ?: return
         if (touch.cancelled) return
         touch.cancelled = true
@@ -107,6 +152,32 @@ internal class SkydiveGesture(private val ax: SkydiveWindows, private val screen
             }
             else -> done(false)
         }
+    }
+
+    private fun dispatch(gestureDescription: GestureDescription, done: (Boolean) -> Unit) {
+        val callback = object : AccessibilityService.GestureResultCallback() {
+            override fun onCompleted(description: GestureDescription) = done(true)
+            override fun onCancelled(description: GestureDescription) = done(false)
+        }
+        val accepted = try { ax.dispatchGesture(gestureDescription, callback, main) }
+        catch (e: RuntimeException) {
+            Log.w("Joyride", "Multi-touch dispatch failed", e)
+            false
+        }
+        if (!accepted) done(false)
+    }
+
+    private fun releaseFingers() {
+        if (fingers.isEmpty()) return
+        val builder = GestureDescription.Builder()
+        for ((_, stroke) in fingers) {
+            runCatching {
+                builder.addStroke(stroke.continueStroke(at(screen.width() / 2f, screen.height() / 2f), 0, 1, false))
+            }
+        }
+        fingers.clear()
+        if (builder.strokeCount > 0)
+            try { ax.dispatchGesture(builder.build(), null, main) } catch (_: RuntimeException) {}
     }
 
     private fun dispatch(stroke: StrokeDescription, done: (Boolean) -> Unit) {

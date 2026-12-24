@@ -449,15 +449,44 @@ private class AccessArt(context: Context) : View(context) {
     }
 }
 
-internal class HomeView(context: Context, start: () -> Unit, options: (View) -> Unit, discord: () -> Unit,
-                        provider: (() -> Unit)? = null, typeTask: (() -> Unit)? = null) : FrameLayout(context) {
+internal class HomeView(context: Context, start: () -> Unit, options: (View) -> Unit, settings: () -> Unit,
+                        provider: (() -> Unit)? = null, launch: (String) -> Unit = { start() }) : FrameLayout(context) {
     private val art = context.illustration(SkyView.Scene.HOME)
     private val control = FrameLayout(context)
     private var access: SkydiveAccessView? = null
     private val footer = LinearLayout(context)
-    private val typing = link(typeTask).apply { setText(R.string.type_task) }
+    private val input = EditText(context).apply {
+        hint = context.getString(R.string.task_hint)
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
+            InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        maxLines = 3
+        gravity = Gravity.CENTER_HORIZONTAL
+        textSize = 15f
+        setTextColor(Color.WHITE)
+        setHintTextColor(muted)
+        background = GradientDrawable().apply {
+            cornerRadius = context.dp(14).toFloat()
+            setColor(0xff1c1c1e.toInt())
+        }
+        setPadding(context.dp(14), context.dp(10), context.dp(14), context.dp(10))
+        imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
+        setOnEditorActionListener { _, _, _ ->
+            val text = text.toString().trim()
+            if (text.isNotEmpty()) { launch(text); true } else false
+        }
+    }
     private val powered = link(provider)
     private val status = context.label("").apply { accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE }
+    private val settingsButton = Button(context).apply {
+        text = "⚙"
+        textSize = 22f
+        isAllCaps = false
+        background = null
+        setTextColor(ink)
+        contentDescription = "Settings"
+        filterTouchesWhenObscured = true
+        setOnClickListener { settings() }
+    }
     private val menu = ImageButton(context).apply {
         setImageResource(R.drawable.more)
         setBackgroundResource(R.drawable.more_background)
@@ -491,12 +520,19 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
         gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
         setPadding(0, 0, 0, context.dp(32))
         filterTouchesWhenObscured = true
-        setOnClickListener { start() }
+        setOnClickListener {
+            val text = input.text.toString().trim()
+            if (text.isNotEmpty()) launch(text) else start()
+        }
         setOnLongClickListener { options(menu); true }
     }
 
     init {
         val size = context.dp(204)
+        addView(settingsButton, LayoutParams(context.dp(48), context.dp(48), Gravity.TOP or Gravity.END).apply {
+            topMargin = context.dp(8)
+            marginEnd = context.dp(64)
+        })
         addView(menu, LayoutParams(context.dp(48), context.dp(48), Gravity.TOP or Gravity.END).apply {
             topMargin = context.dp(8)
             marginEnd = context.dp(14)
@@ -510,21 +546,8 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPagePadding()
-            addView(typing, WRAP_CONTENT, WRAP_CONTENT)
+            addView(input, MATCH_PARENT, WRAP_CONTENT)
             addView(powered, WRAP_CONTENT, WRAP_CONTENT)
-            addView(context.label("Join our Discord", color = ink, weight = 600).apply {
-                setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.external, 0)
-                compoundDrawablePadding = context.dp(4)
-                minimumHeight = context.dp(48)
-                setOnClickListener { discord() }
-            }, WRAP_CONTENT, WRAP_CONTENT)
-            addView(context.label(context.getText(R.string.home_credit), size = 14).apply {
-                // Match the bottom baseline of the standard setup captions.
-                if (Build.VERSION.SDK_INT >= 28)
-                    setLastBaselineToBottomHeight(status.paint.fontMetricsInt.descent)
-                setLinkTextColor(ink)
-                movementMethod = LinkMovementMethod.getInstance()
-            })
         }
         addView(footer, LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
     }
@@ -539,7 +562,7 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
     fun showProvider(name: String, canType: Boolean, live: Boolean) {
         powered.text = context.getString(R.string.powered_by, name)
         powered.visibility = if (live) GONE else VISIBLE
-        typing.visibility = if (canType && !live) VISIBLE else GONE
+        input.visibility = if (canType && !live && access == null) VISIBLE else GONE
     }
 
     // Keep the button centered unless the footer or a multi-line error would overlap it.
@@ -588,6 +611,7 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
         button.isEnabled = live || !pending
         button.isLongClickable = !live && !pending
         menu.visibility = if (pending) INVISIBLE else VISIBLE
+        settingsButton.visibility = if (pending) INVISIBLE else VISIBLE
         if (addWidget != null && !live && !pending && message.isEmpty()) {
             status.setText(R.string.add_widget)
             status.setTextColor(0xff67b3ff.toInt())

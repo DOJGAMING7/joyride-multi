@@ -8,6 +8,7 @@ import android.view.WindowManager.LayoutParams.*
 import android.widget.*
 import inc.`fun`.joyride.Compat
 import inc.`fun`.joyride.R
+import inc.`fun`.joyride.agent.JoySettings
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
@@ -38,10 +39,14 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
     private val topInset = Compat.topInset(ax)
     private val banner = SkydiveAnnouncement(ax, announcementMs)
     private val ink = SkydiveInk(ax)
+    private val canvas = JoyOverlayCanvas(ax)
+    private var shield: TouchShield? = null
+    private var pip: PipBar? = null
     private val pointer = SkydivePointer(ax)
     private val layer = FrameLayout(ax).apply {
         clipChildren = false
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        addView(canvas, MATCH_PARENT, MATCH_PARENT)
         addView(ink, MATCH_PARENT, MATCH_PARENT)
         addView(pointer, MATCH_PARENT, MATCH_PARENT)
         addView(banner, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
@@ -77,6 +82,33 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
             return true
         }
         return ink.add(params, width, height).also { if (it) pointer.dismissGreeting() }
+    }
+
+    fun canvasLayer() = canvas
+
+    fun applySettings() {
+        val settings = JoySettings(ax)
+        canvas.setEnabled(settings.overlayEnabled)
+        canvas.setAnimations(settings.animationsEnabled)
+        setTouchLock(settings.touchShield)
+        if (settings.pipEnabled && pip == null) startPip({ SkydiveForeground.active?.steer(it) }, { setTouchLock(it) }) { SkydiveForeground.active?.end() }
+        else if (!settings.pipEnabled) pip?.close().also { pip = null }
+    }
+
+    fun setTouchLock(on: Boolean) {
+        val s = shield ?: TouchShield(ax).also { shield = it }
+        s.setEnabled(on)
+        pip?.setLocked(on)
+    }
+
+    fun yieldTouch(ms: Long = 50) = shield?.yield(ms)
+
+    fun startPip(onSteer: (String) -> Unit, onLock: (Boolean) -> Unit, onStop: () -> Unit) {
+        pip?.close()
+        pip = PipBar(ax, onSteer, onLock, onStop).apply {
+            setLocked(JoySettings(ax).touchShield)
+            show()
+        }
     }
 
     fun point(x: Float, y: Float, press: Boolean, travelMs: Long = 100) {
@@ -123,6 +155,10 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
     }
 
     override fun close() {
+        pip?.close()
+        pip = null
+        shield?.close()
+        shield = null
         targetChanged(false)
         if (layer.parent != null) wm.removeViewImmediate(layer)
     }
