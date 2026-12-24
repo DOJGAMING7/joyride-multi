@@ -5,35 +5,36 @@ Source map: `REPO_MAP.md`. Build audit: `BUILD_REPORT.md`.
 Upstream: `Manishkumarsingh41/joyride-multi` @ `bf83df44` (matches installed APK `joyride-multi-0.3.0.apk`, `inc.fun.joyride.multi`, v0.3.0).
 Fork: `DOJGAMING7/joyride-multi` (`main`); local clone `/data/user/0/ai.antigem/files/home/projects/joyride-multi`.
 
+## CURRENT MODE
+**Phase 1: Zero-Rebuild GitHub Hot-Reload Mode.** Push ONLY `hot_modules/**` and `PROJECT_STATE.md`. Both are covered by `.github/workflows/build.yml` `paths-ignore` → no APK rebuilds. Users tap Install → Restart Engine in Settings ⚙️.
+
 ## PASSED
-- **Custom OpenAI-Compatible Provider Pool (baseline)**: `LlmProvider` enum (11 providers incl. `CUSTOM` OpenAI-compatible endpoint), AndroidKeyStore-encrypted keys (`joyride.llm`), `/models` browsing, `ProviderView`, `LlmRouter` auto-switch backups. Preserved intact; live phone test by user TBD.
+- **Consolidated Native Core Scaffold (v0.3.0-build.2, commit `d1a7a93`, CI run `51659921447`) — LIVE PASS CONFIRMED by user**: GitHub Hot-Reload (Install → Restart Engine), native `AgentBridge`, 10-cursor F1–F10 multi-touch, capture-visible overlay canvas, Touch-Shield, text-first floating PiP bar, Settings ⚙️, unified typed task launcher, provider pool with Vision/Text-Only tags, self-learning recall/lessons, no stock promos. `assembleRelease`, `testDebugUnitTest`, `lintRelease`, `node --test` all green.
+- **Custom OpenAI-Compatible Provider Pool (baseline)**: `LlmProvider` enum (11 providers incl. `CUSTOM` OpenAI-compatible endpoint), AndroidKeyStore-encrypted keys (`joyride.llm`), `/models` browsing, `ProviderView`, `LlmRouter` auto-switch backups. Preserved intact.
 - **MediaProjection screen-share + AccessibilityService pipeline (baseline)**: `MainActivity.share()` → `SkydiveForeground` → `ScreenGrabber` / `SkydivePeer` + `SkydiveWindows` + `SkydiveGesture` + `SkydiveOverlays`. Preserved intact.
 - **QuickJS runtime (baseline)**: `io.github.dokar3:quickjs-kt-android:1.0.3` + `libquickjs.so` bundled; no new Gradle deps added.
 - **Phase 0 REA, backup & CI spam guard**: `REPO_MAP.md`, `PROJECT_STATE.md`, 13 pre-patch backups in `backups/pre_patch/`, `.github/workflows/build.yml` `paths-ignore` for `hot_modules/**`, `PROJECT_STATE.md`, `REPO_MAP.md`, `BUILD_REPORT.md`, `backups/**`.
 
-## DO (ACTIVE — one consolidated native pass, awaiting live PASS test)
-- **DO #1 — Consolidated native core scaffold**: implemented and staged locally; single push to `main` to trigger one GitHub Actions APK build.
-  - GitHub Hot-Reload: `HotSyncBar` (Raw Manifest URL → Install → Restart Engine <1s), `HotModules` (staged download + JSON parse + QuickJS `compile` validation before atomic swap), `HotEngine` (live QuickJS with per-script error capture), starter `hot_modules/` (manifest + 4 JS modules + learning JSON).
-  - Native `AgentBridge`: `agent.multiTouch`, `launch`, `steer`, `hotRestart`; `overlay.drawLine/drawCircle/animateRipple/finger/setThinking/clear/setTouchLock`; `memory.getPlaybook/savePlaybook/getFact/saveFact/recall`; `llm.callVision/callTextParallel`; `net.webSearch`.
-  - 10-cursor multi-touch (`SkydiveGesture.multiTouch`, up to 10 `StrokeDescription`, zero-travel teleport spawn, F1–F10 indicators, `continueStroke` release); Touch-Shield (`TouchShield`, ~50 ms yield per gesture); floating text-first PiP bar (`PipBar`, steer/lock/stop).
-  - Canvas overlay (`JoyOverlayCanvas` inside existing `TYPE_ACCESSIBILITY_OVERLAY` window, captured in MediaProjection): lines, circles, ripples, F1–F10 badges, pulsing thinking border, toggles/clear.
-  - Self-learning: `JoySettings` per-app playbooks, pre-task recall injected into `AgentLoop.system`, failure-reflection lessons on repeated/looping failures, macro storage, global rules + personality, Vision/Text-Only provider tags, parallel text-only sub-agents, DuckDuckGo web search.
-  - UI: Settings (⚙️) screen with provider pool tags, Hot-Sync URL, Global Rules, Personality, Touch-Shield/Overlay/Animation/PiP/Voice toggles, Workspace viewer/clear; unified Start button + in-app typed task launcher; all stock Discord / x.com promos removed.
-  - `BUILD_REPORT.md` written with import, permission, Gradle and bridge-signature audit.
+## DO (ACTIVE)
+- **DO #1 — Self-Learning App & Game Playbook Engine** (`hot_modules/core/playbook.js`, `hot_modules/manifest.json` v1.1.0): implemented, locally validated, pushed to `main` for live Hot-Sync PASS test.
+  - **Pre-Task Recall**: `JoyPlaybook.preTask(pkg)` calls `memory.getPlaybook(pkg)` + `memory.recall(pkg)` and returns a priority prompt block (rules, anchors, lessons, macros, control zones, ready reflexes); the native `AgentLoop.system()` already injects `settings.contextFor(pkg)` before every model step, so saved playbooks automatically skip discovery frames.
+  - **Auto-Save Learned Anchors**: `JoyPlaybook.observe(pkg, action, beforeState, afterState, opts)` verifies a screen diff, then saves `{elementRole, normalizedX, normalizedY, actionType, screenState, savedAt}` into `pb.anchorMap` plus a native-recall-readable `anchors` string via `memory.savePlaybook`; `recordTap`/`recordSwipe` wrappers and optional `observeVision` (vision-verified diff) included. Duplicate anchors and no-change frames are ignored.
+  - **Failure-Reflection Lesson Writer**: `JoyPlaybook.failure(pkg, stateKey, reason)` counts failures per screen state; on the 2nd failure calls `llm.callTextParallel` (fast text-only pool) via `reflect()` for a 1-sentence root-cause rule, permanently appending it to `pb.lessons` and `pb.rules` through `memory.savePlaybook`.
+  - **Pre-Loaded Starter Reflexes** (idempotent `JoyPlaybook.seed()` on Restart Engine; learned data never overwritten): Firefox `org.mozilla.firefox` 1-second search reflex (Cursor F1 tap address bar `(500,105)` + Cursor F2 paste + Enter, macro + rules + anchors), 8 Ball Pool `com.miniclip.eightballpool` cue/aim/power/pocket control zones and 2-cursor aim+shoot reflex, Chess `com.chess` + Lichess `org.lichess.mobileapp` board square grid/rules/anchors.
+  - Backwards-compatible globals `pbLoad`, `pbSave`, `pbRemember`, `pbAnchor`, `pbRecall`, `factGet`, `factSet` preserved.
 
 ## PENDING
-- CI fix #1 (run 51659445380): 6 Kotlin compile errors fixed cleanly — missing `InputType` import in `SetupViews.kt`, missing `Compat` import in `WebSearch.kt`, `JoyOverlayCanvas.setEnabled` hiding `View.setEnabled` (renamed `setDrawEnabled`), recursive property type in `PipBar.lock` (explicit `Button` type), `GestureDescription.Builder.strokeCount` unavailable (tracked locally in `SkydiveGesture.releaseFingers`). Re-pushed to `main` for the passing build.
-- **CI GREEN**: run `51659921447` on commit `d1a7a93` — `assembleRelease`, `testDebugUnitTest`, `lintRelease`, `node --test` all passed. Release `v0.3.0-build.2`: `https://github.com/DOJGAMING7/joyride-multi/releases/download/v0.3.0-build.2/joyride-multi-0.3.0.apk` (debug-signed; uninstall previous build first). Artifact `joyride-multi-0.3.0`: `https://github.com/DOJGAMING7/joyride-multi/actions/runs/51659921447/artifacts/17798309044`. Raw manifest: `https://raw.githubusercontent.com/DOJGAMING7/joyride-multi/main/hot_modules/manifest.json` (HTTP 200). Note: fork push events did not auto-trigger Actions; workflow was dispatched manually with `gh workflow run build.yml --ref main`.
-- User live PASS test on phone:
-  1. Settings ⚙️ → paste `https://raw.githubusercontent.com/DOJGAMING7/joyride-multi/main/hot_modules/manifest.json` → Install → Restart Engine.
-  2. Type a task in the home box → Start → verify screen-share + PiP bar (steer, Touch-Shield lock, Stop).
-  3. Verify 10-cursor F1–F10 multi-touch, overlay canvas visible in screen-share, playbook recall/lesson persistence, Vision vs Text-Only tags, parallel text sub-agents, no stock promos.
-- Phase 1 hot-module iterations (JS/JSON only, no APK rebuild) after PASS/DO feedback.
+- User live PASS test: Settings ⚙️ → paste `https://raw.githubusercontent.com/DOJGAMING7/joyride-multi/main/hot_modules/manifest.json` → Install → Restart Engine, then verify starter recall (Firefox / 8 Ball Pool / Chess), anchor auto-save, failure reflection, and Firefox 1s search reflex.
+- Phase 1 DO #2+ hot-module iterations (JS/JSON only, no APK rebuild) after PASS/DO feedback.
 - Optional Control Hub expansion: live tool/cursor log panel and in-app script editor.
 
 ## ARCHITECTURE_NOTES
+- **CI**: fork push events did not auto-trigger Actions on the initial commit; workflow was dispatched manually with `gh workflow run build.yml --ref main`. Phase 1 pushes intentionally produce no workflow runs (`paths-ignore`).
+- **Release**: `v0.3.0-build.2` → `https://github.com/DOJGAMING7/joyride-multi/releases/download/v0.3.0-build.2/joyride-multi-0.3.0.apk` (debug-signed; uninstall previous build first).
+- **Raw manifest URL**: `https://raw.githubusercontent.com/DOJGAMING7/joyride-multi/main/hot_modules/manifest.json`.
 - **Repo identity**: `Manishkumarsingh41/joyride-multi` commit `bf83df44d91cb9f2ab4599ef2d81281d92f7a90a`; namespace `inc.fun.joyride`, applicationId `inc.fun.joyride.multi`, minSdk 26 / targetSdk 37 / compileSdk 37, AGP 9.4.1, Kotlin 2.3.10, JDK 21, Java 17.
 - **Key files** (full paths in `REPO_MAP.md`, bridge table in `BUILD_REPORT.md`):
+  - `hot_modules/manifest.json`, `hot_modules/core/{playbook,cursors,parallel,bridge}.js`, `hot_modules/config/learning.json` — Phase 1 zero-rebuild surface.
   - `app/src/main/java/inc/fun/joyride/MainActivity.kt` — `Page` (incl. `SETTINGS`), `show()`, `startTask()`, `launchTask()`, `share()`, `options()`.
   - `app/src/main/java/inc/fun/joyride/art/SetupViews.kt` — `HomeView` (typed task launcher + Settings ⚙️), `SetupView`, `SkydiveAccessView`.
   - `app/src/main/java/inc/fun/joyride/art/{SettingsView,HotSyncBar}.kt` — settings & hot-reload UI.
@@ -41,9 +42,10 @@ Fork: `DOJGAMING7/joyride-multi` (`main`); local clone `/data/user/0/ai.antigem/
   - `kernel/service/src/inc/fun/joyride/skydive/{JoyOverlayCanvas,TouchShield,PipBar}.kt` + `SkydiveForeground`, `SkydiveGesture`, `SkydiveOverlays`, `SessionPeer`.
   - `kernel/service/src/inc/fun/joyride/agent/{AgentLoop,AgentPeer,AgentAction,LlmProvider,LlmSettings,LlmRouter,LlmClient}.kt`.
 - **Lessons learned**:
-  - `build.yml` builds on any push until `paths-ignore` — now set for hot-module/docs/backups paths.
-  - No local Java/JDK/Kotlin/Gradle → GitHub Actions is the only compile check; conservative Kotlin against verified APIs (QuickJS v1.0.3 source checked).
+  - `JoySettings.recall(pkg)` renders only `rules`, `anchors`, last 8 `lessons` and `macros` names → starter reflexes and learned anchors must be written into those fields to reach `AgentLoop.system()`.
+  - `AgentBridge` exposes no direct `type_text`/`press_key`; hot modules steer the native agent via `agent.steer(...)` and `agent.multiTouch(...)`, while the native agent handles type/Enter through its own action set.
   - `AgentLoop` trailing-lambda call sites in `AgentLoopTest.kt` require `ask` to remain the last constructor param; `HomeView` 4-arg call sites in `SetupTest.kt` require default params for new args.
   - `SkydiveForeground.dispatch()` `input_window == generation && w != 0` guard preserved for physical input; passive bridge methods handled before it.
   - `SkydiveOverlays` is `TYPE_ACCESSIBILITY_OVERLAY` + `FLAG_NOT_TOUCHABLE`; Touch-Shield and PiP are separate accessibility-overlay windows, PiP above shield.
   - Voice is strictly optional (`voiceEnabled` default `false`); typed tasks never request microphone permission.
+  - Local Node simulation with mocked native globals verifies starter seeding, recall, anchor auto-save, failure reflection, vision diff and Firefox reflex before pushing.
