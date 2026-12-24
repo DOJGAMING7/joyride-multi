@@ -1,14 +1,66 @@
 {
   "name": "Joyride Self-Learning Core",
-  "version": "1.1.0",
-  "description": "Hot-reloadable native bridge modules: automatic app/game playbook learner, pre-task recall, screen-diff anchor auto-save, failure reflection, 10 cursors, overlay canvas and parallel AI.",
+  "version": "1.1.1",
+  "description": "Hot-reloadable native bridge: automatic app/game playbooks, 10 cursors, canvas, parallel AI, force-unlocked screen and versioned update history.",
   "autorun": false,
   "entry": "core/bridge.js",
+  "banner": "JoyEngine v1.1.1 Ready",
+  "history": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-24",
+      "files": [
+        "manifest.json",
+        "config/learning.json",
+        "core/playbook.js",
+        "core/cursors.js",
+        "core/parallel.js",
+        "core/bridge.js"
+      ],
+      "changes": [
+        "Initial hot-reloadable QuickJS core with 10-cursor F1-F10 multi-touch helpers",
+        "Capture-visible canvas overlay helpers (lines, circles, ripples, touch lock)",
+        "Playbook memory helpers, parallel text reasoning and web lookup wrappers"
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-12-24",
+      "files": [
+        "manifest.json",
+        "core/playbook.js"
+      ],
+      "changes": [
+        "Self-Learning App & Game Playbook Engine with pre-task recall",
+        "Screen-diff-verified auto-save of learned anchors via memory.savePlaybook",
+        "Failure-reflection lesson writer via llm.callTextParallel after 2 repeated failures",
+        "Starter reflexes: Firefox 1s search (F1 tap + F2 paste + Enter), 8 Ball Pool and Chess control zones"
+      ]
+    },
+    {
+      "version": "1.1.1",
+      "date": "2026-12-24",
+      "files": [
+        "manifest.json",
+        "config/learning.json",
+        "core/bridge.js",
+        "core/history.js",
+        "UPDATE_HISTORY.md"
+      ],
+      "changes": [
+        "DISABLE Auto-TouchShield: touchShieldDefault=false and autoLockOnRun=false",
+        "Force overlay.setTouchLock(false) + overlay.clear() on every engine start/restart",
+        "Fix screen-lock / PiP status-banner overlap during live runs",
+        "Add v1.1.1 versioned history and non-blocking startup version badge (JoyEngine v1.1.1 Ready)"
+      ]
+    }
+  ],
   "files": [
     "config/learning.json",
-    "core/playbook.js",
+    "core/bridge.js",
+    "core/history.js",
     "core/cursors.js",
     "core/parallel.js",
-    "core/bridge.js"
+    "core/playbook.js"
   ]
 }
