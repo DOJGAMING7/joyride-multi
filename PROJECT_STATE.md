@@ -22,6 +22,7 @@ Fork: `DOJGAMING7/joyride-multi` (`main`); local clone `/data/user/0/ai.antigem/
   - `BUILD_REPORT.md` written with import, permission, Gradle and bridge-signature audit.
 
 ## PENDING
+- CI fix #1 (run 51659445380): 6 Kotlin compile errors fixed cleanly — missing `InputType` import in `SetupViews.kt`, missing `Compat` import in `WebSearch.kt`, `JoyOverlayCanvas.setEnabled` hiding `View.setEnabled` (renamed `setDrawEnabled`), recursive property type in `PipBar.lock` (explicit `Button` type), `GestureDescription.Builder.strokeCount` unavailable (tracked locally in `SkydiveGesture.releaseFingers`). Re-pushed to `main` for the passing build.
 - Push `main` once → verify GitHub Actions `assembleRelease` / `testDebugUnitTest` → deliver APK artifact URL to user.
 - User live PASS test on phone:
   1. Settings ⚙️ → paste `https://raw.githubusercontent.com/DOJGAMING7/joyride-multi/main/hot_modules/manifest.json` → Install → Restart Engine.

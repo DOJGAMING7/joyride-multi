@@ -89,7 +89,7 @@ internal class JoyOverlayCanvas(context: Context) : View(context) {
         captureH = h
     }
 
-    fun setEnabled(on: Boolean) {
+    fun setDrawEnabled(on: Boolean) {
         enabled = on
         if (!on) clear()
         invalidate()

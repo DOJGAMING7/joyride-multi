@@ -88,7 +88,7 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
 
     fun applySettings() {
         val settings = JoySettings(ax)
-        canvas.setEnabled(settings.overlayEnabled)
+        canvas.setDrawEnabled(settings.overlayEnabled)
         canvas.setAnimations(settings.animationsEnabled)
         setTouchLock(settings.touchShield)
         if (settings.pipEnabled && pip == null) startPip({ SkydiveForeground.active?.steer(it) }, { setTouchLock(it) }) { SkydiveForeground.active?.end() }

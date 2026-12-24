@@ -63,7 +63,7 @@ internal class PipBar(
             input.clearFocus()
         }
     }
-    private val lock = smallButton("🔓") {
+    private val lock: Button = smallButton("🔓") {
         locked = !locked
         lock.text = if (locked) "🔒" else "🔓"
         onLock(locked)

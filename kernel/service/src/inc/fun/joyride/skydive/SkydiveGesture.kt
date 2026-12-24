@@ -170,13 +170,15 @@ internal class SkydiveGesture(private val ax: SkydiveWindows, private val screen
     private fun releaseFingers() {
         if (fingers.isEmpty()) return
         val builder = GestureDescription.Builder()
+        var added = 0
         for ((_, stroke) in fingers) {
             runCatching {
                 builder.addStroke(stroke.continueStroke(at(screen.width() / 2f, screen.height() / 2f), 0, 1, false))
+                added++
             }
         }
         fingers.clear()
-        if (builder.strokeCount > 0)
+        if (added > 0)
             try { ax.dispatchGesture(builder.build(), null, main) } catch (_: RuntimeException) {}
     }
 

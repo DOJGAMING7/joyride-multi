@@ -1,5 +1,6 @@
 package inc.`fun`.joyride.agent
 
+import inc.`fun`.joyride.Compat
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL

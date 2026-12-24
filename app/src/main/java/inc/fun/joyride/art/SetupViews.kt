@@ -14,6 +14,7 @@ import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.os.Build
+import android.text.InputType
 import android.text.Layout
 import android.text.SpannableStringBuilder
 import android.text.Spanned
