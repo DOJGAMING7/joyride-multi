@@ -68,6 +68,13 @@ internal class HotSyncBar(context: Context) : LinearLayout(context) {
         status.text = HotModules.status(context)
     }
 
+    /** Standard ~2-second Android Toast proving the exact installed hot-engine version. */
+    private fun engineToast() {
+        val version = HotModules.manifest(context)?.optString("version", "").orEmpty()
+        val message = if (version.isNotEmpty()) "JoyEngine v$version Ready" else "JoyEngine Ready"
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
+
     private fun install() {
         val address = url.text.toString().trim()
         if (address.isEmpty()) {
@@ -81,6 +88,7 @@ internal class HotSyncBar(context: Context) : LinearLayout(context) {
             val engine = if (!result.startsWith("Install failed"))
                 withContext(Dispatchers.IO) { HotEngine.restart(context) } else ""
             status.text = listOf(result, engine).filter { it.isNotEmpty() }.joinToString("\n")
+            if (!result.startsWith("Install failed")) engineToast()
             install.isEnabled = true
         }
     }
@@ -93,6 +101,7 @@ internal class HotSyncBar(context: Context) : LinearLayout(context) {
                 SkydiveForeground.active?.restartEngine() ?: HotEngine.restart(context)
             }
             status.text = "$result\n${HotModules.status(context)}"
+            engineToast()
             restart.isEnabled = true
         }
     }

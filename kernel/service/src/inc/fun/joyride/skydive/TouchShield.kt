@@ -31,14 +31,16 @@ internal class TouchShield(private val ax: SkydiveWindows) : AutoCloseable {
 
     private fun layout(): WindowManager.LayoutParams {
         val bounds = Compat.screenBounds(ax)
+        // Strictly FLAG_NOT_TOUCHABLE until the user manually locks; never blocks taps by default.
+        val base = FLAG_NOT_FOCUSABLE or FLAG_NOT_TOUCHABLE or FLAG_LAYOUT_IN_SCREEN
         val p = if (Build.VERSION.SDK_INT >= 30)
             WindowManager.LayoutParams(MATCH_PARENT, MATCH_PARENT, TYPE_ACCESSIBILITY_OVERLAY,
-                FLAG_NOT_FOCUSABLE or FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply {
+                base, PixelFormat.TRANSLUCENT).apply {
                 setFitInsetsTypes(0)
                 layoutInDisplayCutoutMode = LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             }
         else WindowManager.LayoutParams(bounds.width(), bounds.height(), TYPE_ACCESSIBILITY_OVERLAY,
-            FLAG_NOT_FOCUSABLE or FLAG_LAYOUT_IN_SCREEN or FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT)
+            base or FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT)
         p.gravity = Gravity.TOP or Gravity.START
         p.title = "Joyride Touch Shield"
         return p

@@ -6,7 +6,7 @@ Upstream: `Manishkumarsingh41/joyride-multi` @ `bf83df44` (matches installed APK
 Fork: `DOJGAMING7/joyride-multi` (`main`); local clone `/data/user/0/ai.antigem/files/home/projects/joyride-multi`.
 
 ## CURRENT MODE
-**Phase 1: Zero-Rebuild GitHub Hot-Reload Mode.** Push ONLY `hot_modules/**` and `PROJECT_STATE.md`. Both are covered by `.github/workflows/build.yml` `paths-ignore` → no APK rebuilds. Users tap Install → Restart Engine in Settings ⚙️.
+**Native v0.3.1 APK build (one build) + Phase 1 Zero-Rebuild Hot-Reload Mode afterwards.** The three `PENDING_NATIVE_FIXES` are compiled Kotlin, so this single v0.3.1 build is required. After it is green, return strictly to `hot_modules/**` + `PROJECT_STATE.md` pushes (`paths-ignore` → no APK rebuilds); users tap Install → Restart Engine in Settings ⚙️.
 
 ## PASSED
 - **Consolidated Native Core Scaffold (v0.3.0-build.2, commit `d1a7a93`, CI run `51659921447`) — LIVE PASS CONFIRMED by user**: GitHub Hot-Reload (Install → Restart Engine), native `AgentBridge`, 10-cursor F1–F10 multi-touch, capture-visible overlay canvas, Touch-Shield, text-first floating PiP bar, Settings ⚙️, unified typed task launcher, provider pool with Vision/Text-Only tags, self-learning recall/lessons, no stock promos. `assembleRelease`, `testDebugUnitTest`, `lintRelease`, `node --test` all green.
@@ -16,6 +16,11 @@ Fork: `DOJGAMING7/joyride-multi` (`main`); local clone `/data/user/0/ai.antigem/
 - **Phase 0 REA, backup & CI spam guard**: `REPO_MAP.md`, `PROJECT_STATE.md`, 13 pre-patch backups in `backups/pre_patch/`, `.github/workflows/build.yml` `paths-ignore` for `hot_modules/**`, `PROJECT_STATE.md`, `REPO_MAP.md`, `BUILD_REPORT.md`, `backups/**`.
 
 ## DO (ACTIVE)
+- **NATIVE v0.3.1 — All 3 PENDING_NATIVE_FIXES implemented in Kotlin (single APK build)**:
+  1. **Self-Overlay Exclusion**: `SkydiveWindows.onAccessibilityEvent` ignores all events from `inc.fun.joyride.multi`; new `AccessibilityWindowInfo.belongsToSelf()` filters our own `PipBar` / `JoyOverlayCanvas` / `TouchShield` windows out of `windows` in `target()` and `onCreateInputMethod()`. `AgentLoop.visible()` can no longer be triggered by our own overlays → never pauses with `"This screen needs you. I'll continue afterwards."`
+  2. **Compact Draggable Edge PiP + Detached When Idle**: `PipBar` rewritten as a 48dp collapsed edge pill (`Joy`) docked at `topInset + 64dp` below the status banner with `FLAG_NOT_FOCUSABLE`; tap expands into `Steer Joy…` / `Send` / `🔓` / `Stop` / `–`, drag works in both states, `–` collapses. `SkydiveOverlays.applySettings()` and `SkydiveForeground.end()` detach PipBar and TouchShield whenever no task is running. TouchShield starts `FLAG_NOT_TOUCHABLE` and `applySettings()` forces `setTouchLock(false)` — only a manual lock tap enables blocking.
+  3. **Native 2-Second Toast**: `HotSyncBar.engineToast()` shows `Toast.makeText(context, "JoyEngine v$version Ready", Toast.LENGTH_SHORT)` on Install and Restart Engine (reads live manifest version, currently `v1.1.1`).
+  - Version bumped to `versionCode = 31`, `versionName = "0.3.1"`; 8 pre-patch Kotlin/Gradle files backed up in `backups/pre_patch_v031/`; `BUILD_REPORT.md` §8 updated.
 - **HOT-FIX v1.1.1 — Unlocked Screen + Versioned Update Proof** (pushed to `main`, zero APK rebuild):
   - `config/learning.json`: `touchShieldDefault: false`, `autoLockOnRun: false`.
   - `core/bridge.js`: explicit `overlay.setTouchLock(false)` + `overlay.clear()` on every engine start/restart, resetting both `TouchShield` and the PiP lock button so the screen is never locked unless manually tapped.
@@ -28,13 +33,10 @@ Fork: `DOJGAMING7/joyride-multi` (`main`); local clone `/data/user/0/ai.antigem/
   - **Pre-Loaded Starter Reflexes** (idempotent `JoyPlaybook.seed()` on Restart Engine; learned data never overwritten): Firefox `org.mozilla.firefox` 1-second search reflex (Cursor F1 tap address bar `(500,105)` + Cursor F2 paste + Enter, macro + rules + anchors), 8 Ball Pool `com.miniclip.eightballpool` cue/aim/power/pocket control zones and 2-cursor aim+shoot reflex, Chess `com.chess` + Lichess `org.lichess.mobileapp` board square grid/rules/anchors.
   - Backwards-compatible globals `pbLoad`, `pbSave`, `pbRemember`, `pbAnchor`, `pbRecall`, `factGet`, `factSet` preserved.
 
-## PENDING_NATIVE_FIXES (next consolidated APK build — DO NOT trigger a build now)
-1. **AgentLoop Self-Overlay Exclusion**: Ignore `AccessibilityNodeInfo` / `WindowState` events belonging to `inc.fun.joyride.multi` (`PipBar`, `JoyOverlayCanvas`, `TouchShield`) in the protected-overlay / safety detector so Joyride NEVER triggers `"This screen needs you. I'll continue afterwards."` on its own floating bar.
-2. **Compact Draggable / Collapsible PipBar**: Position `PipBar` below the status banner (or make it a compact draggable bubble that expands on tap and hides completely when no task is running) with legible padding so `"Steer Joy"` never overlaps status text.
-3. **Timed Version Toast/Pill (optional native upgrade)**: Host a 2-second `WindowManager` / caption badge showing the exact `JoyHistory.banner()` text (`JoyEngine v1.1.1 Ready`), since QuickJS has no timer API for JS-only 2s auto-clear.
-
 ## PENDING
-- User live PASS test of v1.1.1: Settings ⚙️ → Install → Restart Engine, confirm `v1.1.1` status + `JoyEngine v1.1.1 Ready` badge/fact + unlocked screen (no screen-lock or status-banner overlap).
+- Trigger `build.yml` for v0.3.1, fix any CI compile error, deliver release APK link.
+- User live PASS test of v0.3.1: no `"This screen needs you"` on own overlays, 48dp collapsed edge pill below status banner that expands on tap, unlocked TouchShield by default, `JoyEngine v1.1.1 Ready` native Toast on Install / Restart Engine.
+- User live PASS test of v1.1.1 hot modules: Settings ⚙️ → Install → Restart Engine, confirm `v1.1.1` status + `JoyEngine v1.1.1 Ready` badge/fact + unlocked screen (no screen-lock or status-banner overlap).
 - User live PASS test: Settings ⚙️ → paste `https://raw.githubusercontent.com/DOJGAMING7/joyride-multi/main/hot_modules/manifest.json` → Install → Restart Engine, then verify starter recall (Firefox / 8 Ball Pool / Chess), anchor auto-save, failure reflection, and Firefox 1s search reflex.
 - Phase 1 DO #2+ hot-module iterations (JS/JSON only, no APK rebuild) after PASS/DO feedback.
 - Optional Control Hub expansion: live tool/cursor log panel and in-app script editor.

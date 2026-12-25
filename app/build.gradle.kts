@@ -15,8 +15,8 @@ android {
         applicationId = "inc.fun.joyride.multi"
         minSdk = 26
         targetSdk = 37
-        versionCode = 30
-        versionName = "0.3.0"
+        versionCode = 31
+        versionName = "0.3.1"
         // x86_64 covers emulators and Chromebooks.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

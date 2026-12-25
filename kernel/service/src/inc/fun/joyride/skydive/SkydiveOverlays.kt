@@ -90,8 +90,19 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
         val settings = JoySettings(ax)
         canvas.setDrawEnabled(settings.overlayEnabled)
         canvas.setAnimations(settings.animationsEnabled)
-        setTouchLock(settings.touchShield)
-        if (settings.pipEnabled && pip == null) startPip({ SkydiveForeground.active?.steer(it) }, { setTouchLock(it) }) { SkydiveForeground.active?.end() }
+        // TouchShield stays strictly FLAG_NOT_TOUCHABLE (detached/unlocked) by default.
+        // Only an explicit manual tap on the PiP lock icon may enable it.
+        val running = SkydiveForeground.active === ax
+        if (!running) {
+            pip?.close()
+            pip = null
+            shield?.close()
+            shield = null
+            return
+        }
+        setTouchLock(false)
+        if (settings.pipEnabled && pip == null)
+            startPip({ SkydiveForeground.active?.steer(it) }, { setTouchLock(it) }) { SkydiveForeground.active?.end() }
         else if (!settings.pipEnabled) pip?.close().also { pip = null }
     }
 

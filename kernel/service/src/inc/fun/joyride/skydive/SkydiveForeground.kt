@@ -320,7 +320,8 @@ class SkydiveForeground : android.app.Service() {
             Log.w("Joyride", "Could not show timeout message", e)
             false
         }
-        if (!pillShown) controls?.close()
+        // Detach PipBar, TouchShield and all overlays as soon as no task is running.
+        controls?.close()
         StartWidget.refresh(this)
         if (reason == null && count > 0) StartWidget.sessionCompleted(this)
         if (accessDenied) {

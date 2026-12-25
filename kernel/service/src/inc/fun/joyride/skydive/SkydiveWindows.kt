@@ -37,6 +37,9 @@ class SkydiveWindows : AccessibilityService() {
     override fun onInterrupt() { SkydiveForeground.active?.end() }
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val active = SkydiveForeground.active ?: return
+        // Self-overlay exclusion: our own PipBar, JoyOverlayCanvas and TouchShield
+        // must never pause the agent or look like a protected system overlay.
+        if (event.packageName?.toString() == packageName) return
         if (event.eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) active.touched()
         active.observe()
     }
@@ -70,13 +73,21 @@ class SkydiveWindows : AccessibilityService() {
     /** An editor that offers an input connection without a readable view. */
     internal val hasTextInput get() = binding != null
 
+    /** True for any window whose view tree belongs to Joyride itself (PipBar, canvas, shield). */
+    private fun AccessibilityWindowInfo.belongsToSelf(): Boolean = runCatching {
+        val node = root ?: return@runCatching false
+        val self = node.packageName?.toString() == this@SkydiveWindows.packageName
+        node.recycle()
+        self
+    }.getOrDefault(false)
+
     // Android 13 and later only. Older releases edit through the focused node instead.
     @RequiresApi(33)
     override fun onCreateInputMethod() = object : InputMethod(this) {
         override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
             super.onStartInput(attribute, restarting)
             val active = SkydiveForeground.active ?: return
-            val window = windows.firstOrNull { it.isFocused }
+            val window = windows.firstOrNull { it.isFocused && !it.belongsToSelf() }
             binding = if (window != null && window.isActive && attribute.packageName != null)
                 Binding(window.id, attribute.packageName) else null
             active.observe()
@@ -93,7 +104,8 @@ class SkydiveWindows : AccessibilityService() {
     fun target(): Target? {
         if (instance !== this || getSystemService(KeyguardManager::class.java)!!.isKeyguardLocked ||
             !getSystemService(PowerManager::class.java)!!.isInteractive) return null
-        val all = windows
+        // Exclude all of our own overlay windows before choosing the focused app window.
+        val all = windows.filterNot { it.belongsToSelf() }
         val focused = all.firstOrNull { it.isFocused } ?: return null
         if (Build.VERSION.SDK_INT >= 30 && focused.displayId != 0) return null
         if (binding?.window != focused.id) binding = null

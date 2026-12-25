@@ -116,6 +116,8 @@ internal class AgentLoop(
     }
 
     private suspend fun visible(): Look? {
+        // SkydiveWindows excludes all inc.fun.joyride.multi overlay events/windows
+        // before phone.look(), so our own PipBar/canvas/shield never trip this pause.
         phone.look()?.let { return it }
         phone.caption("This screen needs you. I'll continue afterwards.")
         var waited = 0L

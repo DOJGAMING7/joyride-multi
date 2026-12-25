@@ -96,3 +96,16 @@ All bindings registered by `AgentBridge.install(engine)` on the live QuickJS glo
 
 - No local JDK/Gradle/Kotlin toolchain in this environment → compile verification is GitHub Actions `assembleRelease` + `testDebugUnitTest`; this report is a static verification, not a local build.
 - If `SIGNING_KEY`/`SIGNING_PASSWORD` secrets are absent, CI signs with a temporary debug key: uninstall the previous Joyride APK before installing the new one.
+
+## 8. v0.3.1 Native Hot-Fixes (self-overlay exclusion, compact PiP, engine toast)
+
+Version bump: `versionCode = 31`, `versionName = "0.3.1"` in `app/build.gradle.kts`. Pre-patch copies of all 8 touched files stored in `backups/pre_patch_v031/`. No new Gradle dependencies, no Compose, no Room.
+
+| Fix | Files | Implementation |
+| --- | --- | --- |
+| Self-overlay exclusion | `skydive/SkydiveWindows.kt`, `agent/AgentLoop.kt` (comment) | `onAccessibilityEvent` ignores events whose `packageName` is `inc.fun.joyride.multi`; new `AccessibilityWindowInfo.belongsToSelf()` filters our own `PipBar` / `JoyOverlayCanvas` / `TouchShield` windows out of `windows` in both `target()` and `onCreateInputMethod()`. `target()` keeps its `pkg == packageName` guard as defense in depth. `AgentLoop.visible()` therefore never emits `"This screen needs you. I'll continue afterwards."` for our own overlays. |
+| Compact draggable PiP + detached when idle | `skydive/PipBar.kt`, `skydive/SkydiveOverlays.kt`, `skydive/SkydiveForeground.kt` | `PipBar` now hosts a 48dp collapsed edge pill (`Joy`) docked at `bounds.width - 48dp - 12dp`, `topInset + 64dp` (below the status banner), with `FLAG_NOT_FOCUSABLE` while collapsed. Tap expands into `Steer Joy…` / `Send` / `🔓` / `Stop` / `–`; `–` collapses back. Drag works in both states, clamped to screen. `applySettings()` and `SkydiveForeground.end()` detach `pip`/`shield` whenever no task is active. |
+| Touch-Shield unlocked by default | `skydive/TouchShield.kt`, `skydive/SkydiveOverlays.kt` | `TouchShield.layout()` starts with `FLAG_NOT_TOUCHABLE`; `applySettings()` calls `setTouchLock(false)` unconditionally at session start, so only a manual tap on the PiP lock icon enables blocking. |
+| Native 2-second Toast on Restart Engine | `app/src/main/java/inc/fun/joyride/art/HotSyncBar.kt` | `engineToast()` shows `Toast.makeText(context, "JoyEngine v$version Ready", Toast.LENGTH_SHORT)` after Install and Restart Engine, using `HotModules.manifest(context)?.optString("version")` (currently `v1.1.1`). |
+
+Static checks: all modified Kotlin files passed delimiter-balance; imports verified against Android SDK / repo sources; `Toast` already imported in `HotSyncBar.kt`; `TextView`, `FrameLayout`, `MATCH_PARENT`, `WRAP_CONTENT`, `MotionEvent`, `PixelFormat`, `GradientDrawable` imported in `PipBar.kt`.
