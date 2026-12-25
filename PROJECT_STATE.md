@@ -34,6 +34,7 @@ Fork: `DOJGAMING7/joyride-multi` (`main`); local clone `/data/user/0/ai.antigem/
   - Backwards-compatible globals `pbLoad`, `pbSave`, `pbRemember`, `pbAnchor`, `pbRecall`, `factGet`, `factSet` preserved.
 
 ## PENDING
+- CI fix #2 (run 51759906951): `SkydiveOverlays.applySettings()` compared `SkydiveForeground.active === ax` (incompatible types `SkydiveForeground?` and `SkydiveWindows`); replaced with `SkydiveForeground.active != null`. Re-pushed and re-dispatched `build.yml`.
 - Trigger `build.yml` for v0.3.1, fix any CI compile error, deliver release APK link.
 - User live PASS test of v0.3.1: no `"This screen needs you"` on own overlays, 48dp collapsed edge pill below status banner that expands on tap, unlocked TouchShield by default, `JoyEngine v1.1.1 Ready` native Toast on Install / Restart Engine.
 - User live PASS test of v1.1.1 hot modules: Settings ⚙️ → Install → Restart Engine, confirm `v1.1.1` status + `JoyEngine v1.1.1 Ready` badge/fact + unlocked screen (no screen-lock or status-banner overlap).

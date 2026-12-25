@@ -92,7 +92,7 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
         canvas.setAnimations(settings.animationsEnabled)
         // TouchShield stays strictly FLAG_NOT_TOUCHABLE (detached/unlocked) by default.
         // Only an explicit manual tap on the PiP lock icon may enable it.
-        val running = SkydiveForeground.active === ax
+        val running = SkydiveForeground.active != null
         if (!running) {
             pip?.close()
             pip = null
