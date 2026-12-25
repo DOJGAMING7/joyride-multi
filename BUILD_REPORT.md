@@ -109,3 +109,5 @@ Version bump: `versionCode = 31`, `versionName = "0.3.1"` in `app/build.gradle.k
 | Native 2-second Toast on Restart Engine | `app/src/main/java/inc/fun/joyride/art/HotSyncBar.kt` | `engineToast()` shows `Toast.makeText(context, "JoyEngine v$version Ready", Toast.LENGTH_SHORT)` after Install and Restart Engine, using `HotModules.manifest(context)?.optString("version")` (currently `v1.1.1`). |
 
 Static checks: all modified Kotlin files passed delimiter-balance; imports verified against Android SDK / repo sources; `Toast` already imported in `HotSyncBar.kt`; `TextView`, `FrameLayout`, `MATCH_PARENT`, `WRAP_CONTENT`, `MotionEvent`, `PixelFormat`, `GradientDrawable` imported in `PipBar.kt`.
+
+CI verification: run `51760242856` (commit `680ed41`) green — `assembleRelease`, `testDebugUnitTest`, `lintRelease`, `node --test`. Release `v0.3.1-build.4` → `https://github.com/DOJGAMING7/joyride-multi/releases/download/v0.3.1-build.4/joyride-multi-0.3.1.apk` (SHA256 `9f5879f46decccb74f5e2162ab469b967bc7b9d822c80bfb17d065455f7d38cb`). Earlier failed run `51759906951` had one Kotlin error (`SkydiveForeground.active === ax`), fixed in `680ed41`.
