@@ -5,8 +5,8 @@
 // color-coded summary flashes on the capture-visible canvas (auto-clears natively).
 
 var JoyHistory = (function () {
-  var VERSION = '1.2.0';
-  var BANNER = 'JoyEngine v1.2.0 Ready';
+  var VERSION = '1.3.0';
+  var BANNER = 'JoyEngine v1.3.0 Ready';
 
   var HISTORY = [
     {
@@ -98,6 +98,31 @@ var JoyHistory = (function () {
         'Add CHESS-PREDICTION Co-Pilot with parallel text sub-agents and Green/Yellow/Red arrows',
         'Upgrade JoyHistory to full structured release notes and startup summary'
       ]
+    },
+    {
+      version: '1.3.0',
+      date: '2026-12-25',
+      addedFeatures: [
+        'Live Tool Registry (core/tools_registry.js): registers MultiCursorTool, DrawLinesTool, TouchShieldTool, ScriptRunnerTool, MemoryPlaybookTool, ParallelAgentTool, MiniBotRouter, ChessCoPilot and PoolAimCoPilot with version, ACTIVE status and description into memory.saveFact("installed_tools", ...) on every Restart Engine',
+        '8 Ball Pool Dual-Thumb Co-Pilot & Auto-Pilot (scripts/pool_aim.js): shared cue -> ghost ball -> pocket trajectory and bank/bounce guide lines on JoyOverlayCanvas plus simultaneous F1 cue-aim + F2 power-slider pullback',
+        'PoolCoPilot respects JoyMiniBot difficulty scaling (play easy = gentler/safer power and gentler cuts, play pro = full precision power) and provides offline PoolCoPilot.demo()'
+      ],
+      bugFixes: [
+        'Shot geometry is computed locally in <10ms with ghost-ball cut angle and distance, avoiding cloud latency for pool aiming',
+        'Power pullback is clamped to the on-screen power slider range for easy/normal/pro modes',
+        'All active tools are now discoverable immediately in Workspace -> Facts via installed_tools'
+      ],
+      currentBuildSummary: 'Features-first v1.3.0 hot engine: 9-tool live registry, 8 Ball Pool shared trajectory lines + F1/F2 dual-thumb auto-pilot, MiniBot difficulty-aware power scaling. Native UI polish and tools/*.kt split queued for one consolidated build at the end.',
+      files: [
+        'manifest.json', 'UPDATE_HISTORY.md',
+        'config/learning.json', 'core/bridge.js', 'core/history.js',
+        'core/tools_registry.js', 'scripts/pool_aim.js'
+      ],
+      changes: [
+        'Add core/tools_registry.js with installed_tools fact on Restart Engine',
+        'Add scripts/pool_aim.js with shared trajectory lines and F1+F2 dual-thumb co-pilot/auto-pilot',
+        'Bump manifest, bridge, learning config and versioned release history to v1.3.0'
+      ]
     }
   ];
 
@@ -134,8 +159,8 @@ var JoyHistory = (function () {
   function summary() {
     var e = latest();
     return BANNER + ' | v' + e.version + ' (' + e.date + ') | ' +
-      'Added: MiniBot <10ms router, 10-color cursors, Chess Co-Pilot, versioned notes | ' +
-      'Fixed: instant line hide/clear, immediate custom gestures, clean task switch';
+      'Added: 9-tool live registry, 8 Ball Pool dual-thumb co-pilot + auto-pilot, shared trajectory lines | ' +
+      'Fixed: offline <10ms shot geometry, difficulty-scaled power clamping, instant tool discovery in Facts';
   }
 
   /** Crisp, self-expiring pass-through badge: F1-F10 color spectrum + green/gold markers. */

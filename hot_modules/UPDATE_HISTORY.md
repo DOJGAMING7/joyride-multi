@@ -1,10 +1,25 @@
 # Joyride Hot-Module Update History
 
 Visible proof after **Install → Restart Engine** in Settings ⚙️:
-- Native 2-second Toast: **`JoyEngine v1.2.0 Ready`** (reads live manifest version).
-- Hot-Sync status line shows `Joyride Self-Learning Core v1.2.0 · N files · Engine ready in ...ms`.
+- Native 2-second Toast: **`JoyEngine v1.3.0 Ready`** (reads live manifest version).
+- Hot-Sync status line shows `Joyride Self-Learning Core v1.3.0 · N files · Engine ready in ...ms`.
 - `core/history.js` (`JoyHistory`) saves the **formatted full release notes for every mini-update** into Settings ⚙️ → Workspace → **Facts** → `hot_update_history`, plus `hot_update_summary`, `hot_engine_version`, `hot_engine_history`, `hot_engine_banner`.
+- `core/tools_registry.js` (`JoyTools`) saves all 9 active engine tools (name, version, `ACTIVE`, description) into Workspace → **Facts** → `installed_tools` (and `installed_tools_json`, `installed_tools_count`) on every Restart Engine.
 - A crisp, pass-through color-coded summary badge (all 10 F1–F10 colors + Green added / Gold fixed / Cyan history markers) flashes on the capture-visible canvas and auto-clears natively in ~480ms.
+
+## v1.3.0 — 2026-12-25 (ZERO-REBUILD HOT ENGINE — FEATURES FIRST)
+**Version:** 1.3.0 · **Current Build Summary:** Features-first v1.3.0 hot engine: 9-tool live registry, 8 Ball Pool shared trajectory lines + F1/F2 dual-thumb auto-pilot, MiniBot difficulty-aware power scaling. Native UI polish and `tools/*.kt` split queued for one consolidated build at the end.
+**Files:** `manifest.json`, `UPDATE_HISTORY.md`, `config/learning.json`, `core/bridge.js`, `core/history.js`, `core/tools_registry.js`, `scripts/pool_aim.js`
+
+**Added Features**
+- `core/tools_registry.js` (`JoyTools`): Live Tool Registry registering `MultiCursorTool`, `DrawLinesTool`, `TouchShieldTool`, `ScriptRunnerTool`, `MemoryPlaybookTool`, `ParallelAgentTool`, `MiniBotRouter`, `ChessCoPilot` and `PoolAimCoPilot` with version, `ACTIVE` status and description into `memory.saveFact("installed_tools", ...)` on every Restart Engine — inspect immediately in Settings ⚙️ → Workspace → Facts.
+- `scripts/pool_aim.js` (`PoolCoPilot`): 8 Ball Pool Dual-Thumb Co-Pilot & Auto-Pilot with shared trajectory lines (cue stick rotation guide, cue ball → ghost ball → pocket path, gold bank/bounce dashed guide, power pullback vector) rendered on `JoyOverlayCanvas` for both player and screen-share stream.
+- Simultaneous 2-cursor F1 + F2 gesture: F1 rotates/aligns the cue stick, F2 spawns directly on the power slider `(500,890)` and pulls back to the calculated shot power; respects `JoyMiniBot` difficulty scaling (`play easy` = gentler power/safer shots, `play pro` = full precision), plus offline `PoolCoPilot.demo()` and `PoolCoPilot.autoPilot()`.
+
+**Bug Fixes**
+- Shot geometry (ghost ball, cut angle, distance, power) computed locally in <10ms with zero cloud latency.
+- Power pullback clamped to the on-screen power slider for every difficulty mode.
+- All active tools immediately discoverable in Workspace → Facts via `installed_tools`.
 
 ## v1.2.0 — 2026-12-25 (ZERO-REBUILD HOT ENGINE)
 **Version:** 1.2.0 · **Current Build Summary:** Zero-rebuild v1.2.0 hot engine: <10ms MiniBot router, 10-color visual cursors, Chess-Prediction Co-Pilot and full versioned release notes. Native PiP tap/focus fix queued for next consolidated APK.

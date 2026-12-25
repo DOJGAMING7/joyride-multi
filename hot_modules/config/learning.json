@@ -1,5 +1,5 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "touchShieldDefault": false,
   "autoLockOnRun": false,
   "maxLessonsPerApp": 40,
@@ -15,5 +15,11 @@
     "F6": "#b388ff", "F7": "#40c4ff", "F8": "#00e676", "F9": "#ff9100", "F10": "#ff80ab"
   },
   "minibot": { "defaultMode": "normal", "routerTimeoutMs": 10 },
-  "chessCoPilot": { "best": "#34c759", "backup": "#ffd600", "threat": "#ff5252" }
+  "chessCoPilot": { "best": "#34c759", "backup": "#ffd600", "threat": "#ff5252" },
+  "poolAimCoPilot": {
+    "cueAimAnchor": [500, 760],
+    "powerAnchor": [500, 890],
+    "maxPull": 90,
+    "colors": { "aim": "#00e5ff", "path": "#34c759", "ghost": "#ffd600", "bank": "#ffd600", "cue": "#ff00aa", "power": "#76ff03" }
+  }
 }
