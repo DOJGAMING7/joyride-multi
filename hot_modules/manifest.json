@@ -1,66 +1,90 @@
 {
   "name": "Joyride Self-Learning Core",
-  "version": "1.1.1",
-  "description": "Hot-reloadable native bridge: automatic app/game playbooks, 10 cursors, canvas, parallel AI, force-unlocked screen and versioned update history.",
+  "version": "1.2.0",
+  "description": "Zero-rebuild hot-reload engine: <10ms MiniBot router, 10-color cursors, Chess-Prediction Co-Pilot, self-learning playbook and rich versioned update history.",
   "autorun": false,
   "entry": "core/bridge.js",
-  "banner": "JoyEngine v1.1.1 Ready",
+  "banner": "JoyEngine v1.2.0 Ready",
   "history": [
     {
       "version": "1.0.0",
       "date": "2026-12-24",
-      "files": [
-        "manifest.json",
-        "config/learning.json",
-        "core/playbook.js",
-        "core/cursors.js",
-        "core/parallel.js",
-        "core/bridge.js"
-      ],
-      "changes": [
-        "Initial hot-reloadable QuickJS core with 10-cursor F1-F10 multi-touch helpers",
-        "Capture-visible canvas overlay helpers (lines, circles, ripples, touch lock)",
+      "addedFeatures": [
+        "Initial hot-reloadable QuickJS core bundled with the Consolidated Native Core APK (v0.3.0-build.2)",
+        "10-cursor F1-F10 multi-touch helpers and capture-visible canvas overlay helpers",
         "Playbook memory helpers, parallel text reasoning and web lookup wrappers"
-      ]
+      ],
+      "bugFixes": ["None (baseline release)"],
+      "currentBuildSummary": "Baseline native core with GitHub Link -> Install -> Restart Engine hot-reload, provider pool, 10-cursor multi-touch and capture-visible overlay.",
+      "files": ["manifest.json", "config/learning.json", "core/playbook.js", "core/cursors.js", "core/parallel.js", "core/bridge.js"]
     },
     {
       "version": "1.1.0",
       "date": "2026-12-24",
-      "files": [
-        "manifest.json",
-        "core/playbook.js"
-      ],
-      "changes": [
+      "addedFeatures": [
         "Self-Learning App & Game Playbook Engine with pre-task recall",
         "Screen-diff-verified auto-save of learned anchors via memory.savePlaybook",
         "Failure-reflection lesson writer via llm.callTextParallel after 2 repeated failures",
-        "Starter reflexes: Firefox 1s search (F1 tap + F2 paste + Enter), 8 Ball Pool and Chess control zones"
-      ]
+        "Starter reflexes for Firefox, 8 Ball Pool and Chess control zones"
+      ],
+      "bugFixes": ["Prevented repeated mistakes by injecting recalled rules, anchors and lessons into AgentLoop.system()"],
+      "currentBuildSummary": "Self-learning playbook engine active: recall before tasks, verify anchors after taps, reflect on failures.",
+      "files": ["manifest.json", "core/playbook.js"]
     },
     {
       "version": "1.1.1",
       "date": "2026-12-24",
-      "files": [
-        "manifest.json",
-        "config/learning.json",
-        "core/bridge.js",
-        "core/history.js",
-        "UPDATE_HISTORY.md"
+      "addedFeatures": [
+        "Structured history array in manifest.json and JoyHistory startup version badge",
+        "Facts hot_engine_version / hot_engine_history / hot_engine_banner for in-app inspection",
+        "Non-blocking startup proof (JoyEngine v1.1.1 Ready)"
       ],
-      "changes": [
+      "bugFixes": [
         "DISABLE Auto-TouchShield: touchShieldDefault=false and autoLockOnRun=false",
         "Force overlay.setTouchLock(false) + overlay.clear() on every engine start/restart",
-        "Fix screen-lock / PiP status-banner overlap during live runs",
-        "Add v1.1.1 versioned history and non-blocking startup version badge (JoyEngine v1.1.1 Ready)"
+        "Fix screen-lock / PiP status-banner overlap during live runs"
+      ],
+      "currentBuildSummary": "Unlocked-by-default screen with explicit restart proof; native self-overlay exclusion queued for v0.3.1 APK.",
+      "files": ["manifest.json", "config/learning.json", "core/bridge.js", "core/history.js", "UPDATE_HISTORY.md"]
+    },
+    {
+      "version": "1.2.0",
+      "date": "2026-12-25",
+      "addedFeatures": [
+        "JoyMiniBot local keyword + script router (<10ms, zero cloud lag): show/hide/clear lines, play easy/normal/pro, custom move / try, start / switch to",
+        "10-Cursor Distinct Colors (F1 Cyan, F2 Lime, F3 Magenta, F4 Gold, F5 Coral Red, F6 Violet, F7 Sky Blue, F8 Mint, F9 Orange, F10 Pink), teleport-spawn flash rings, hold/anchor pulses and curved drag trails",
+        "CHESS-PREDICTION Co-Pilot using llm.callTextParallel text-only sub-agents, drawing Green (best), Yellow (backup) and Red (opponent threat) arrows",
+        "Rich Versioned Update History: Version, Date, Added Features, Bug Fixes and Current Build Summary saved to memory.saveFact('hot_update_history', ...)"
+      ],
+      "bugFixes": [
+        "Overlay line vectors can now be hidden or cleared instantly without restarting the engine",
+        "Custom multi-cursor gestures and mode scaling apply immediately instead of waiting for a model round-trip",
+        "Task switching now stops the active loop and clears canvas/cursors before launch",
+        "Runtime state persisted in memory facts (minibot_state, hot_update_summary) for in-app inspection"
+      ],
+      "currentBuildSummary": "Zero-rebuild v1.2.0 hot engine: <10ms MiniBot router, 10-color visual cursors, Chess-Prediction Co-Pilot and full versioned release notes. Native PiP tap/focus fix queued for next consolidated APK.",
+      "files": [
+        "manifest.json",
+        "UPDATE_HISTORY.md",
+        "config/learning.json",
+        "core/bridge.js",
+        "core/cursors.js",
+        "core/history.js",
+        "core/minibot.js",
+        "core/parallel.js",
+        "core/playbook.js",
+        "scripts/chess_prediction.js"
       ]
     }
   ],
   "files": [
     "config/learning.json",
     "core/bridge.js",
-    "core/history.js",
     "core/cursors.js",
+    "core/history.js",
+    "core/minibot.js",
     "core/parallel.js",
-    "core/playbook.js"
+    "core/playbook.js",
+    "scripts/chess_prediction.js"
   ]
 }
