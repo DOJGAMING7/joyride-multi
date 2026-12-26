@@ -9,6 +9,7 @@ on:
       - 'REPO_MAP.md'
       - 'BUILD_REPORT.md'
       - 'backups/**'
+  workflow_dispatch:
 
 permissions:
   contents: write # Publishes the APK as a release.
