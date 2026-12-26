@@ -1,13 +1,33 @@
-// CHESS-PREDICTION Co-Pilot — v1.3.3.2 SYSTEM 2 (100% OFFLINE ENGINE).
+// CHESS-PREDICTION Co-Pilot — v1.4.0 SYSTEM 2 (100% OFFLINE ENGINE).
 // Zero AI API calls, zero network calls. Pixel/FEN -> minimax -> draw -> touch.
 // Per-app board layout is read from workspace/{package}/chess/board_layout.json.
 // One-time System 1 vision calibration lives in scripts/chess_setup.js only.
 // v1.3.3.2: ZERO blocking overlay.* calls inside demo()/MiniBot hot commands
 // (fixes main-thread AgentBridge.dispatch 4s-per-call deadlock + LLM fallthrough).
+// v1.4.0: FULL script metadata contract for JoyScriptRunner + FIXER Preview gate.
 // Honesty preserved: drawn, draw_errors, hint, last_chess_draw_error.
 
 var ChessCoPilot = (function () {
-  var VERSION = '1.3.3.2';
+  var VERSION = '1.4.0';
+  /** DOJ-Engine script metadata contract (checked by JoyScriptRunner / FIXER). */
+  var METADATA = {
+    name: 'chess_prediction',
+    version: '1.4.0',
+    offline: true,
+    preconditions: [
+      'minimax_loaded',
+      'not_broken'
+    ],
+    expected_result: 'returns_best_backup_threat',
+    on_failure: 'demote_to_draft',
+    max_ms: 2000,
+    safety: {
+      forbidden_packages: [],
+      max_taps_per_minute: 60,
+      require_confirm_for: [],
+      max_session_minutes: 30
+    }
+  };
   var MAX_ERROR_FACT_CHARS = 480;
   var GREEN = '#34c759', YELLOW = '#ffd600', RED = '#ff5252';
   var START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -715,7 +735,8 @@ var ChessCoPilot = (function () {
    * planned arrows are saved for ChessCoPilot.drawDemoArrows() on a background thread.
    * Honesty preserved: drawn, draw_errors, hint, last_chess_draw_error.
    */
-  function demo(difficulty, packageName) {
+  function demo(difficulty, packageName, opts) {
+    opts = opts || {};
     var layout = activeLayout(packageName);
     var level = difficulty || useConfig().difficulty || 'pro';
     var key = level + '|' + layout.package;
@@ -757,11 +778,19 @@ var ChessCoPilot = (function () {
       layout: layout.package
     };
     try { memory.saveFact('chess_last_result', JSON.stringify(details)); } catch (e) {}
+    // v1.4.0: Preview PASS promotes draft -> verified via FIXER (zero touches).
+    // JoyScriptRunner sets skipTrustRecord:true so run() records exactly once.
+    if (opts.skipTrustRecord !== true) {
+      try {
+        if (typeof JoyScriptRunner !== 'undefined') JoyScriptRunner.onDirectPreview('chess_prediction', METADATA);
+      } catch (e) {}
+    }
     return result;
   }
 
   return {
     VERSION: VERSION,
+    METADATA: METADATA,
     START_FEN: START_FEN,
     DIFFICULTY: DIFFICULTY,
     ARROW_TTL_MS: ARROW_TTL_MS,
@@ -780,3 +809,8 @@ var ChessCoPilot = (function () {
     drawTestProof: drawTestProof, clearArrows: clearArrows, analyze: solveFromFen, demo: demo
   };
 })();
+
+// CommonJS metadata export when a module host exists (QuickJS runs as plain scripts).
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = ChessCoPilot.METADATA;
+}

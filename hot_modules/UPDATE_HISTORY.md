@@ -1,11 +1,24 @@
 # Joyride Hot-Module Update History
 
 Visible proof after **Install → Restart Engine** in Settings ⚙️:
-- Native 2-second Toast: **`JoyEngine v1.3.3.2 Ready`** (reads live manifest version).
-- Hot-Sync status line shows `Joyride Self-Learning Core v1.3.3.2 · N files · Engine ready in ...ms`.
+- Native 2-second Toast: **`JoyEngine v1.4.0 Ready`** (reads live manifest version).
+- Hot-Sync status line shows `Joyride Self-Learning Core v1.4.0 · N files · Engine ready in ...ms`.
 - `core/history.js` (`JoyHistory`) saves the **formatted full release notes for every mini-update** into Settings ⚙️ → Workspace → **Facts** → `hot_update_history`, plus `hot_update_summary`, `hot_engine_version`, `hot_engine_history`, `hot_engine_banner`.
 - `core/tools_registry.js` (`JoyTools`) saves all 9 active engine tools (name, version, `ACTIVE`, description) into Workspace → **Facts** → `installed_tools` (and `installed_tools_json`, `installed_tools_count`) on every Restart Engine.
 - A crisp, pass-through color-coded summary badge (all 10 F1–F10 colors + Green added / Gold fixed / Cyan history markers) flashes on the capture-visible canvas and auto-clears natively in ~480ms.
+
+## v1.4.0 — 2026-12-26 (ZERO-REBUILD HOT ENGINE — FIXER FRAMEWORK + SCRIPT METADATA + TRUST STATE MACHINE)
+**Version:** 1.4.0 · **Current Build Summary:** Zero-rebuild v1.4.0 hot engine: FIXER error trigger, script metadata enforcement, trust state machine and 3-strike loop breaker. Error-only detection; screen-diff verification bridge queued for v0.3.3.
+**Files:** `manifest.json`, `UPDATE_HISTORY.md`, `config/learning.json`, `core/bridge.js`, `core/fixer.js`, `core/history.js`, `core/minibot.js`, `core/script_runner.js`, `core/tools_registry.js`, `scripts/chess_prediction.js`, `scripts/chess_setup.js`
+
+**FIXER is an error trigger, not a layer.** Happy path `WATCHER → COMPUTE → RUNNER → CORE` stays untouched with zero added native calls; FIXER fires only on `script_throw`, `error_result`, `max_ms_exceeded`, `precondition_fail`, `no_draw`, `metadata_invalid` or `broken_state`. `LEARNER` remains success-only.
+
+- **Trust storage (immutable script files):** `workspace/_global/trust.json` → fact `workspace._global.trust.json`, `workspace/_global/fixer_log.json` → fact `workspace._global.fixer_log.json` (100-entry ring buffer, ≤15,600 chars so SharedPreferences never truncates). Both inspectable in Settings ⚙️ → Workspace → Facts, alongside `fixer_trust_state`, `fixer_decision_log`, `fixer_escalation_queue`, `fixer_breaker_notice`.
+- **State machine:** `draft → verified` (Preview PASS via `chess demo` / Quick Test, zero touches), `verified → trusted` (3+ consecutive live successes), `trusted → broken` (2+ consecutive live failures), `verified → draft` (2+ consecutive failures), `draft → broken` (2+ consecutive failures), `broken → draft` (`trust reset <script>` / future System 1 re-author). 3 consecutive failures in any mode fire the **3-strike breaker**: `agent.stopSession()` + `fixer_escalation_queue` for DOJ-AI + log `action_taken:stop_and_escalate`.
+- **Script metadata:** `ChessCoPilot.METADATA = {name:'chess_prediction', version:'1.4.0', preconditions:['minimax_loaded','not_broken'], expected_result:'returns_best_backup_threat', on_failure:'demote_to_draft', max_ms:2000, safety:{forbidden_packages:[], max_taps_per_minute:60, require_confirm_for:[], max_session_minutes:30}}` plus guarded CommonJS `module.exports`. `core/script_runner.js` (`JoyScriptRunner.run`) validates all 7 required fields, checks trust + preconditions, wraps execution in `try/catch` + `max_ms`, routes success to `Fixer.onSuccess` and errors to `Fixer.onFailure`.
+- **Wiring (zero regression):** `bridge.js` `chessDemo()` and `JoyMiniBot` `chess demo` route through `JoyScriptRunner.run('chess_prediction', {}, {mode:'preview'})`; native Tools Quick Test (`ChessCoPilot.demo()` direct) calls `JoyScriptRunner.onDirectPreview()` once; `skipTrustRecord:true` prevents double counting. v1.3.3.2 compact 155-char JSON, `drawn:0`, `draw_errors:3`, `hint:'ui_thread_blocked'`, `proof:'draw_test'` and main-thread guard remain intact; `main_thread_overlay_deadlock_avoided` is a planned skip, never a FIXER error.
+- **MiniBot commands (session-INACTIVE safe):** `fixer test`, `fixer test 3x`, `fixer log`, `fixer log clear`, `trust status <script>`, `trust reset <script>`, `trust list`.
+- **v1.4.0 limitation:** error-only detection (no screen-diff). A native pixel-hash before/after verification bridge is queued for v0.3.3; `overlay.setThinking(false)` notification is likewise deferred to v0.3.3 because it would reintroduce the main-thread `AgentBridge.dispatch` 4s stall.
 
 ## v1.3.3.2 — 2026-12-26 (ZERO-REBUILD HOT ENGINE — CHESS DEMO INTERCEPT + QUICK TEST ANR FIX)
 **Version:** 1.3.3.2 · **Current Build Summary:** Zero-rebuild v1.3.3.2 hot engine: ANR-free main-thread demo, MiniBot `chess demo` interception restored (no LLM fallthrough), safe `drawTest` visible proof, bounded error facts and ready background-thread arrow API. Native async overlay bridge queued for v0.3.3.

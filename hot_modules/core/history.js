@@ -5,8 +5,8 @@
 // color-coded summary flashes on the capture-visible canvas (auto-clears natively).
 
 var JoyHistory = (function () {
-  var VERSION = '1.3.3.2';
-  var BANNER = 'JoyEngine v1.3.3.2 Ready';
+  var VERSION = '1.4.0';
+  var BANNER = 'JoyEngine v1.4.0 Ready';
 
   var HISTORY = [
     {
@@ -254,6 +254,33 @@ var JoyHistory = (function () {
         'Add allowOverlay guard to renderArrows()/draw()/drawDemoArrows() so main-thread evaluations skip blocking overlay.* calls',
         'Add plannedDemoArrows(), plannedMoveArrows(), drawTestProof() and 480-char error fact cap',
         'Protect MiniBot chess fen against main-thread overlay deadlock; bump hot engine to v1.3.3.2'
+      ]
+    },
+    {
+      version: '1.4.0',
+      date: '2026-12-26',
+      addedFeatures: [
+        'FIXER error trigger (core/fixer.js): fires ONLY on script_throw, error_result, max_ms_exceeded, precondition_fail, no_draw, metadata_invalid or broken_state; never a layer between WATCHER -> COMPUTE -> RUNNER -> CORE',
+        'Trust state machine in workspace/_global/trust.json (draft -> verified -> trusted -> broken) with Preview gate, 3-strike loop breaker (stop session + DOJ-AI escalation queue) and 100-entry ring-buffer decision log in workspace/_global/fixer_log.json',
+        'JoyScriptRunner metadata gate (core/script_runner.js) enforcing {name, version, preconditions, expected_result, on_failure, max_ms, safety}; ChessCoPilot.METADATA + CommonJS module.exports; MiniBot fixer test / fixer test 3x / fixer log / fixer log clear / trust status / trust reset / trust list',
+        'Version bump to v1.4.0 across manifest (13 installed files), bridge, learning config, tool registry, history and startup banner (JoyEngine v1.4.0 Ready)'
+      ],
+      bugFixes: [
+        'Zero silent failures: every script exception, timeout, precondition failure or broken-state refusal is logged with trust_before/trust_after and action_taken',
+        'Repetitive failure loops are broken after 3 consecutive failures with agent.stopSession() and a bounded fixer_escalation_queue fact',
+        'v1.3.3.2 offline chess, honesty improvements, main-thread overlay guard and drawTest proof line remain intact'
+      ],
+      currentBuildSummary: 'Zero-rebuild v1.4.0 hot engine: FIXER error trigger, script metadata enforcement, trust state machine and 3-strike loop breaker. Error-only detection; screen-diff verification bridge queued for v0.3.3.',
+      files: [
+        'manifest.json', 'UPDATE_HISTORY.md',
+        'config/learning.json', 'core/bridge.js', 'core/fixer.js',
+        'core/history.js', 'core/minibot.js', 'core/script_runner.js',
+        'core/tools_registry.js', 'scripts/chess_prediction.js', 'scripts/chess_setup.js'
+      ],
+      changes: [
+        'Add core/fixer.js (error trigger, trust state machine, escalation queue, decision log)',
+        'Add core/script_runner.js (metadata validation, precondition gate, timeout + error classification)',
+        'Add ChessCoPilot.METADATA, wire bridge/MiniBot through JoyScriptRunner and add FIXER/Trust MiniBot commands'
       ]
     }
   ];

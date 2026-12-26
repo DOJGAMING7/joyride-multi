@@ -174,14 +174,65 @@ var JoyMiniBot = (function () {
       try { return JSON.stringify(PoolCoPilot.demo()); }
       catch (e) { return 'Pool demo error: ' + (e && e.message ? e.message : 'failed'); }
     }
-    // v1.3.3.1: chess demo is ALWAYS the same path as Tools Quick Test (JSON + arrows).
+    // v1.4.0: FIXER / Trust state commands (session-INACTIVE safe, <10ms, zero LLM).
+    if (t === 'fixer log clear') {
+      if (typeof Fixer === 'undefined') return 'Fixer not loaded';
+      Fixer.clearLog();
+      return JSON.stringify({ cleared: true, entries: 0 });
+    }
+    if (t === 'fixer log') {
+      if (typeof Fixer === 'undefined') return 'Fixer not loaded';
+      return JSON.stringify({ entries: Fixer.recent(5), total: Fixer.logCount() });
+    }
+    if (t === 'fixer test 3x' || t === 'fixer test x3') {
+      if (typeof JoyScriptRunner === 'undefined' || typeof Fixer === 'undefined') return 'ScriptRunner not loaded';
+      Fixer.reset('broken_test');
+      var before = Fixer.logCount();
+      var breaker = false, stopped = false, last = null;
+      for (var bi = 0; bi < 3; bi++) {
+        last = JoyScriptRunner.run('broken_test', {}, { mode: 'preview', synthetic: true });
+        if (last.breaker_fired) { breaker = true; stopped = !!last.session_stopped; }
+      }
+      return JSON.stringify({ breaker_fired: breaker, session_stopped: stopped,
+        log_entries: Fixer.logCount() - before, action: last ? last.fixer_action : 'none' });
+    }
+    if (t === 'fixer test') {
+      if (typeof JoyScriptRunner === 'undefined') return 'ScriptRunner not loaded';
+      var fr = JoyScriptRunner.run('broken_test', {}, { mode: 'preview', synthetic: true });
+      return JSON.stringify({ caught: fr.caught === true, action: fr.fixer_action,
+        trust_state: fr.trust_state, error: fr.error, breaker_fired: !!fr.breaker_fired });
+    }
+    if (t === 'trust list') {
+      if (typeof Fixer === 'undefined') return 'Fixer not loaded';
+      return JSON.stringify(Fixer.list());
+    }
+    var trustStatus = /^trust\s+status\s+(\S+)/.exec(t);
+    if (trustStatus) {
+      if (typeof Fixer === 'undefined') return 'Fixer not loaded';
+      var ts = Fixer.getTrust(trustStatus[1]);
+      return JSON.stringify({ script: trustStatus[1], state: ts.state,
+        successes: ts.successes, failures: ts.failures,
+        consecutive_failures: ts.consecutive_failures });
+    }
+    var trustReset = /^trust\s+reset\s+(\S+)/.exec(t);
+    if (trustReset) {
+      if (typeof Fixer === 'undefined') return 'Fixer not loaded';
+      Fixer.reset(trustReset[1]);
+      return JSON.stringify({ reset: true, script: trustReset[1], state: 'draft' });
+    }
+    // v1.3.3.1/1.4.0: chess demo is ALWAYS the same path as Tools Quick Test (JSON + arrows),
+    // now gated by script metadata + FIXER Preview trust promotion.
     // Regex + punctuation stripping prevents any fallthrough to LLM difficulty-option answers.
     var tc = t.replace(/[.!?]+$/, '').trim();
     if (tc === 'chess' || /^chess\s+(demo|preview|test|run|show|arrows)$/.test(tc) ||
         tc === 'demo chess' || tc === 'test chess' || tc === 'test chess demo') {
       if (typeof ChessCoPilot === 'undefined') return 'ChessCoPilot not loaded';
-      try { return JSON.stringify(ChessCoPilot.demo()); }
-      catch (e) { return 'Chess demo error: ' + (e && e.message ? e.message : 'failed'); }
+      try {
+        var out = typeof JoyScriptRunner !== 'undefined'
+          ? JoyScriptRunner.run('chess_prediction', {}, { mode: 'preview' })
+          : { ok: true, result: ChessCoPilot.demo() };
+        return JSON.stringify(out.ok ? out.result : { error: out.error, fixer_action: out.fixer_action });
+      } catch (e) { return 'Chess demo error: ' + (e && e.message ? e.message : 'failed'); }
     }
     if (t === 'chess difficulty' || t === 'chess levels' || t === 'chess modes') {
       return 'Chess difficulty: easy (depth 2, +/-15% noise), normal (depth 4), pro (depth 6 <1s). ' +
@@ -236,7 +287,7 @@ var JoyMiniBot = (function () {
   function install() { persist(); return stats(); }
 
   return {
-    VERSION: '1.3.3.2', state: state, handle: handle, route: handle,
+    VERSION: '1.4.0', state: state, handle: handle, route: handle,
     stop: stop, setMode: setMode, stats: stats, install: install
   };
 })();

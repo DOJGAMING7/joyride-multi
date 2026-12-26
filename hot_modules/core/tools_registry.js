@@ -30,10 +30,10 @@ var JoyTools = (function () {
     },
     {
       name: 'ScriptRunnerTool',
-      version: '1.2.0',
+      version: '1.4.0',
       status: 'ACTIVE',
-      description: 'QuickJS hot-module loader + script entry bridge: Install -> Restart Engine, task launch, steer and js_call (core/bridge.js, core/parallel.js).',
-      module: 'core/bridge.js',
+      description: 'QuickJS hot-module loader + JoyScriptRunner metadata gate and FIXER error trigger: trust draft->verified->trusted->broken, 3-strike breaker and bounded decision log (core/fixer.js, core/script_runner.js, core/bridge.js).',
+      module: 'core/script_runner.js',
       probe: function () { return typeof JoyrideCore !== 'undefined'; }
     },
     {
@@ -54,15 +54,15 @@ var JoyTools = (function () {
     },
     {
       name: 'MiniBotRouter',
-      version: '1.3.3.2',
+      version: '1.4.0',
       status: 'ACTIVE',
-      description: '<10ms local keyword + script router: show/hide/clear lines, play easy/normal/pro, custom move / try, start / switch to, engine/pool/chess/draw/touch/memory.recall diagnostics, chess fen/layout/setup, and 10-finger spread (core/minibot.js).',
+      description: '<10ms local keyword + script router: show/hide/clear lines, play easy/normal/pro, custom move / try, start / switch to, engine/pool/chess/draw/touch/memory.recall diagnostics, chess fen/layout/setup, 10-finger spread, fixer test/test 3x/log, trust status/reset/list (core/minibot.js).',
       module: 'core/minibot.js',
       probe: function () { return typeof JoyMiniBot !== 'undefined'; }
     },
     {
       name: 'ChessCoPilot',
-      version: '1.3.3.2',
+      version: '1.4.0',
       status: 'ACTIVE',
       description: 'System 2 100% offline Chess Co-Pilot: pure-JS minimax + per-app workspace board layout; Green best, Yellow backup, Red opponent threat arrows (scripts/chess_prediction.js, scripts/chess_setup.js).',
       module: 'scripts/chess_prediction.js',

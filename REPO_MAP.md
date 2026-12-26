@@ -118,7 +118,13 @@ Upstream base: `fundotinc/joyride` (MIT, Skydive port). This fork adds the multi
 | Chatbox / Instructions / Personality / Workspace | New `HomeView` or `Page.SETTINGS` Compose-free View classes in `app/src/main/java/inc/fun/joyride/art/`; persist in `SharedPreferences` or JSON files; prepend to `AgentLoop.system()` / `LlmRouter.complete` system callback | `AgentLoop.system(normalized: Boolean)` and `AgentPeer.loop` lambda `AgentLoop.system(AgentLoop.usesGrid(it.model))` |
 | Hot-sync without APK rebuild spam | `.github/workflows/build.yml` `on.push.paths-ignore` OR separate `hot-modules` branch; fork under `DOJGAMING7` needed for push | workflow `on: push: branches: [main, master]` |
 
-## 8B. MiniBot Command Routing Table (v1.3.3.2 — `hot_modules/core/minibot.js`)
+## 8B. MiniBot Command Routing Table (v1.4.0 — `hot_modules/core/minibot.js`)
+
+**v1.4.0 FIXER / Trust state files (logical DOJ-Workspace paths → `memory.saveFact` keys; script files stay immutable):**
+- `hot_modules/core/fixer.js` (`Fixer`): error-trigger only — `trigger`, `log`, `action`, `escalate`, `onFailure`, `onSuccess`, `getTrust`, `setTrust`, `reset`, `list`, `recent`, `clearLog`. Trust state machine `draft → verified → trusted → broken`, 3-strike loop breaker (`agent.stopSession()` + DOJ-AI escalation queue), 100-entry ring buffer (≤15,600 chars).
+- `hot_modules/core/script_runner.js` (`JoyScriptRunner`): metadata gate enforcing `{name, version, preconditions, expected_result, on_failure, max_ms, safety}`, trust/precondition checks, `try/catch` + `max_ms` + `no_draw`, FIXER invocation on error/success.
+- `workspace/_global/trust.json` → fact `workspace._global.trust.json` (`{scripts:{<name>:{state,successes,failures,consecutive_failures,consecutive_successes,last_success_at,last_failure_at,first_seen_at,preconditions,expected_result}}}`), mirrored compactly in `fixer_trust_state`.
+- `workspace/_global/fixer_log.json` → fact `workspace._global.fixer_log.json` (`{entries:[{timestamp,script,error,source,action_taken,trust_before,trust_after}]}`), mirrored in `fixer_decision_log` (last 10); escalation requests in `fixer_escalation_queue` (cap 20) and `fixer_breaker_notice`.
 
 **ChessCoPilot System 2 (v1.3.3.1)**: `hot_modules/scripts/chess_prediction.js` is 100% offline (zero `llm.*`, zero `net.*`) — pure-JS FEN ↔ 8×8, full legal moves, material + piece-square tables, alpha-beta + iterative deepening + move ordering, `solveFromFen(fen, difficulty)` → `{best, backup, threat, eval, ms, offline:true}`, per-app workspace layout `workspace/{package}/chess/board_layout.json`, `square_to_pixel` orientation-flipped 0..1000 arrows, `readBoard(packageName, sampleSquare)` 64-square template matching, `refresh()` live redraw on FEN change (4s live TTL). `hot_modules/scripts/chess_setup.js` (`ChessSetup.setupBoard`) is one-time System 1 vision calibration only, never called during normal play.
 
@@ -137,13 +143,17 @@ Upstream base: `fundotinc/joyride` (MIT, Skydive port). This fork adds the multi
 | `test touch` / `test 10-finger` / `multi-touch test` | direct | `agent.touchTest()` → `NativeDiagnostics.testTenFinger()` → `SkydiveGesture.testTenFinger()` (native coordinates, v0.3.3 spread queued) |
 | `test 10-finger spread` / `test 10 finger spread` / `spread 10 fingers` / `spread fingers` | `tenFingerSpread()` | `JoyCursors.multiTouch` / `agent.multiTouch`: 2 rows x 5, `x=100/300/500/700/900`, `y=350/650`, distinct `strokeId`, `startTimeMs≈0`, `durationMs=300` |
 | `pool demo` / `test pool` | guarded `PoolCoPilot.demo()` | `scripts/pool_aim.js:169`, `JSON.stringify` |
-| `chess demo` / `test chess` / `chess` / `chess preview` / `demo chess` (punctuation-tolerant) | guarded `ChessCoPilot.demo()` — exact Tools Quick Test parity | `scripts/chess_prediction.js` offline minimax, `<160 char` JSON with `offline:true`, `ms`, `drawn:0`, `draw_errors:3`, `hint:"ui_thread_blocked"`, `proof:"draw_test"`; zero blocking overlay calls (no ANR, no LLM fallthrough) |
+| `chess demo` / `test chess` / `chess` / `chess preview` / `demo chess` (punctuation-tolerant) | `JoyScriptRunner.run('chess_prediction', {}, {mode:'preview'})` → guarded `ChessCoPilot.demo()` — exact Tools Quick Test parity | `scripts/chess_prediction.js` offline minimax + `METADATA` gate, `<160 char` JSON with `offline:true`, `ms`, `drawn:0`, `draw_errors:3`, `hint:"ui_thread_blocked"`, `proof:"draw_test"`; zero blocking overlay calls (no ANR, no LLM fallthrough); Preview PASS → `verified` |
 | `chess difficulty` / `chess levels` / `chess modes` | local difficulty help | easy (depth 2), normal (depth 4), pro (depth 6); `play easy|normal|pro` to set |
 | `chess fen <FEN>` | `ChessCoPilot.solveFromFen` + `draw` | offline minimax → Green/Yellow/Red arrows from workspace layout |
 | `chess layout <package>` | `ChessCoPilot.getBoardLayout` | `workspace/{package}/chess/board_layout.json` fact |
 | `chess setup <package>` | one-time setup hint | `scripts/chess_setup.js` → `await ChessSetup.setupBoard("<package>")` (System 1, never during play) |
 | `touch shield status` / `touchshield status` | `touchShieldStatus(false)` | `memory.getFact('touch_shield_state','unknown')` (`""` → `"unknown"`) |
 | `touch shield` / `touchshield` | `touchShieldStatus(true)` | `overlay.setTouchLock(false)` + fact read |
+| `fixer test` | `JoyScriptRunner.run('broken_test', {}, {mode:'preview', synthetic:true})` | synthetic throw → `Fixer.onFailure` → `{caught:true, action:"logged", trust_state, error}` |
+| `fixer test 3x` / `fixer test x3` | 3× `broken_test` after `Fixer.reset` | 3-strike breaker → `{breaker_fired:true, session_stopped:true, log_entries:3}` + `fixer_escalation_queue` |
+| `fixer log` / `fixer log clear` | `Fixer.recent(5)` / `Fixer.clearLog()` | `workspace/_global/fixer_log.json` (100-entry ring buffer) |
+| `trust status <script>` / `trust reset <script>` / `trust list` | `Fixer.getTrust` / `reset` / `list` | `workspace/_global/trust.json`; reset → `draft` |
 | `memory.recall("key")` / `memory.recall('key')` / `recall key` | `recallFact(raw)` | `memory.recall(key)` → raw value or `"null"` (`AgentBridge.kt:94`) |
 | `custom move ...` / `try ...`, `start` / `switch to` / `launch` / `run` ... | `customMove`, `agent.launch` | `JoyCursors.parallelDrag`, native task launch |
 

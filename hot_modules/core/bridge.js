@@ -1,4 +1,5 @@
 // Joyride hot engine entry point, evaluated on every Install -> Restart Engine.
+// v1.4.0: FIXER error trigger + script metadata gate + trust state machine.
 // v1.3.3.2: ANR-free main-thread ChessCoPilot.demo + MiniBot interception restored.
 // v1.3.3.1: 100% offline ChessCoPilot System 2 minimax + verified arrow drawLine
 // success, center-screen demo preview arrows and unified chess demo route.
@@ -8,7 +9,7 @@
 // 10-finger spread proof, focusable PiP messenger and versioned history.
 // Explicit force-unlock + clear on every start.
 var JoyrideCore = {
-  version: '1.3.3.2',
+  version: '1.4.0',
   cursors: 10,
   touchShieldDefault: false,
   autoLockOnRun: false,
@@ -22,8 +23,13 @@ var JoyrideCore = {
   command: function (text) { return JoyMiniBot.handle(text); },
   /** Live registry of all ACTIVE engine tools (also saved to installed_tools fact). */
   tools: function () { return JoyTools.list(); },
-  /** Offline ChessCoPilot System 2 check: minimax + Green/Yellow/Red arrows. */
-  chessDemo: function () { return JSON.stringify(ChessCoPilot.demo()); },
+  /** Offline ChessCoPilot System 2 check routed through metadata gate + FIXER Preview. */
+  chessDemo: function () {
+    var out = typeof JoyScriptRunner !== 'undefined'
+      ? JoyScriptRunner.run('chess_prediction', {}, { mode: 'preview' })
+      : { ok: true, result: ChessCoPilot.demo() };
+    return JSON.stringify(out.ok ? out.result : { error: out.error, fixer_action: out.fixer_action });
+  },
   /** Offline 8 Ball Pool check: trajectory lines + F1 aim / F2 power gesture. */
   poolDemo: function () { return JSON.stringify(PoolCoPilot.demo()); },
   /** Full structured release notes for every hot update. */
@@ -33,7 +39,7 @@ var JoyrideCore = {
   drawTest: function () { return overlay.drawTest(); },
   touchTest: function () { return agent.touchTest(); },
   stopSession: function () { return agent.stopSession(); },
-  /** Current v1.3.3.2 summary shown via startup badge and facts. */
+  /** Current v1.4.0 summary shown via startup badge and facts. */
   summary: function () { return JoyHistory.summary(); }
 };
 

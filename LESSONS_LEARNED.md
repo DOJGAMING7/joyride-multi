@@ -36,6 +36,14 @@ Mandatory reading before any native build or release. These rules come from the 
 13. "overlay.drawTest() is the ONLY safe visual proof on the main thread because NativeDiagnostics.onMain() executes inline when Looper.myLooper() == main; use it for 9s visible proof while keeping drawn/draw_errors/hint/last_chess_draw_error honest."
 14. "Cap last_chess_draw_error at 480 chars and persist planned_arrows in chess_last_result; real background-thread arrows belong to ChessCoPilot.drawDemoArrows() behind a native async/batch overlay bridge queued for v0.3.3 — never revert v1.3.3.1 honesty improvements to hide a deadlock."
 
+## v1.4.0 Mandatory rules (5 exact — FIXER trigger, trust state, breaker, storage, screen-diff)
+
+15. "FIXER is an event trigger. Never sits between layers. Never adds latency to happy path."
+16. "Trust state machine: draft → verified → trusted → broken. Preview PASS = verified. 3+ live successes = trusted. 2+ consecutive live failures = broken."
+17. "3-strike breaker: 3 consecutive failures → stop session + escalate + log. No silent looping."
+18. "FIXER log capped at 100 entries (ring buffer). Trust state storage is workspace/_global/trust.json — script files immutable."
+19. "v1.4.0 FIXER is error-only detection. Screen-diff verification is v0.3.3 native."
+
 ## Baseline rules (Phase 5 — verbatim)
 
 - "Do not bundle Phase 2 native items during Phase 1 hot-module mode."
