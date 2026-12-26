@@ -1,10 +1,11 @@
 // Joyride hot engine entry point, evaluated on every Install -> Restart Engine.
-// v1.3.2: Live Tool Registry, 8 Ball Pool Dual-Thumb Co-Pilot & Auto-Pilot,
-// MiniBot diagnostic command routing (native bridge, never LLM fallthrough),
+// v1.3.3: 100% offline ChessCoPilot System 2 minimax + per-app workspace board
+// layout, Live Tool Registry, 8 Ball Pool Dual-Thumb Co-Pilot & Auto-Pilot,
+// MiniBot diagnostic routing (native bridge, never LLM fallthrough),
 // 10-finger spread proof, focusable PiP messenger and versioned history.
 // Explicit force-unlock + clear on every start.
 var JoyrideCore = {
-  version: '1.3.2',
+  version: '1.3.3',
   cursors: 10,
   touchShieldDefault: false,
   autoLockOnRun: false,
@@ -18,6 +19,8 @@ var JoyrideCore = {
   command: function (text) { return JoyMiniBot.handle(text); },
   /** Live registry of all ACTIVE engine tools (also saved to installed_tools fact). */
   tools: function () { return JoyTools.list(); },
+  /** Offline ChessCoPilot System 2 check: minimax + Green/Yellow/Red arrows. */
+  chessDemo: function () { return JSON.stringify(ChessCoPilot.demo()); },
   /** Offline 8 Ball Pool check: trajectory lines + F1 aim / F2 power gesture. */
   poolDemo: function () { return JSON.stringify(PoolCoPilot.demo()); },
   /** Full structured release notes for every hot update. */
@@ -27,7 +30,7 @@ var JoyrideCore = {
   drawTest: function () { return overlay.drawTest(); },
   touchTest: function () { return agent.touchTest(); },
   stopSession: function () { return agent.stopSession(); },
-  /** Current v1.3.2 summary shown via startup badge and facts. */
+  /** Current v1.3.3 summary shown via startup badge and facts. */
   summary: function () { return JoyHistory.summary(); }
 };
 

@@ -179,6 +179,27 @@ var JoyMiniBot = (function () {
       try { return JSON.stringify(ChessCoPilot.demo()); }
       catch (e) { return 'Chess demo error: ' + (e && e.message ? e.message : 'failed'); }
     }
+    if (/^chess\s+fen\b/.test(t)) {
+      if (typeof ChessCoPilot === 'undefined') return 'ChessCoPilot not loaded';
+      var fen = raw.replace(/^chess\s+fen\s*/i, '').trim();
+      try {
+        var solved = ChessCoPilot.solveFromFen(fen);
+        solved.drawn = ChessCoPilot.draw(solved).drawn;
+        return JSON.stringify(solved);
+      } catch (e) { return 'Chess FEN error: ' + (e && e.message ? e.message : 'failed'); }
+    }
+    if (/^chess\s+layout\b/.test(t)) {
+      if (typeof ChessCoPilot === 'undefined') return 'ChessCoPilot not loaded';
+      var pkg = raw.replace(/^chess\s+layout\s*/i, '').trim() || 'com.chess';
+      var layout = ChessCoPilot.getBoardLayout(pkg);
+      return layout ? JSON.stringify(layout) : 'No board layout saved for ' + pkg;
+    }
+    if (/^chess\s+setup\b/.test(t)) {
+      if (typeof ChessSetup === 'undefined') return 'ChessSetup not loaded';
+      var setupPkg = raw.replace(/^chess\s+setup\s*/i, '').trim() || 'com.chess';
+      return 'System 1 one-time setup: open ' + setupPkg + ' at the starting position, ' +
+        'then run await ChessSetup.setupBoard("' + setupPkg + '") — never called during play';
+    }
     if (t === 'touch shield status' || t === 'touchshield status') return touchShieldStatus(false);
     if (t === 'touch shield' || t === 'touchshield') return touchShieldStatus(true);
     if (t === 'test 10-finger spread' || t === 'test 10 finger spread' ||
@@ -203,7 +224,7 @@ var JoyMiniBot = (function () {
   function install() { persist(); return stats(); }
 
   return {
-    VERSION: '1.3.2', state: state, handle: handle, route: handle,
+    VERSION: '1.3.3', state: state, handle: handle, route: handle,
     stop: stop, setMode: setMode, stats: stats, install: install
   };
 })();

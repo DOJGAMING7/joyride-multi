@@ -54,17 +54,17 @@ var JoyTools = (function () {
     },
     {
       name: 'MiniBotRouter',
-      version: '1.2.0',
+      version: '1.3.3',
       status: 'ACTIVE',
-      description: '<10ms local keyword + script router: show/hide/clear lines, play easy/normal/pro, custom move / try, start / switch to, engine/pool/chess/draw/touch/memory.recall diagnostics and 10-finger spread (core/minibot.js).',
+      description: '<10ms local keyword + script router: show/hide/clear lines, play easy/normal/pro, custom move / try, start / switch to, engine/pool/chess/draw/touch/memory.recall diagnostics, chess fen/layout/setup, and 10-finger spread (core/minibot.js).',
       module: 'core/minibot.js',
       probe: function () { return typeof JoyMiniBot !== 'undefined'; }
     },
     {
       name: 'ChessCoPilot',
-      version: '1.2.0',
+      version: '1.3.3',
       status: 'ACTIVE',
-      description: 'Chess-Prediction Co-Pilot using parallel text-only sub-agents; Green best move, Yellow backup, Red opponent threat arrows (scripts/chess_prediction.js).',
+      description: 'System 2 100% offline Chess Co-Pilot: pure-JS minimax + per-app workspace board layout; Green best, Yellow backup, Red opponent threat arrows (scripts/chess_prediction.js, scripts/chess_setup.js).',
       module: 'scripts/chess_prediction.js',
       probe: function () { return typeof ChessCoPilot !== 'undefined'; }
     },

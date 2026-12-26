@@ -118,7 +118,9 @@ Upstream base: `fundotinc/joyride` (MIT, Skydive port). This fork adds the multi
 | Chatbox / Instructions / Personality / Workspace | New `HomeView` or `Page.SETTINGS` Compose-free View classes in `app/src/main/java/inc/fun/joyride/art/`; persist in `SharedPreferences` or JSON files; prepend to `AgentLoop.system()` / `LlmRouter.complete` system callback | `AgentLoop.system(normalized: Boolean)` and `AgentPeer.loop` lambda `AgentLoop.system(AgentLoop.usesGrid(it.model))` |
 | Hot-sync without APK rebuild spam | `.github/workflows/build.yml` `on.push.paths-ignore` OR separate `hot-modules` branch; fork under `DOJGAMING7` needed for push | workflow `on: push: branches: [main, master]` |
 
-## 8B. MiniBot Command Routing Table (v1.3.2 — `hot_modules/core/minibot.js`)
+## 8B. MiniBot Command Routing Table (v1.3.3 — `hot_modules/core/minibot.js`)
+
+**ChessCoPilot System 2 (v1.3.3)**: `hot_modules/scripts/chess_prediction.js` is 100% offline (zero `llm.*`, zero `net.*`) — pure-JS FEN ↔ 8×8, full legal moves, material + piece-square tables, alpha-beta + iterative deepening + move ordering, `solveFromFen(fen, difficulty)` → `{best, backup, threat, eval, ms, offline:true}`, per-app workspace layout `workspace/{package}/chess/board_layout.json`, `square_to_pixel` orientation-flipped 0..1000 arrows, `readBoard(packageName, sampleSquare)` 64-square template matching, `refresh()` live redraw on FEN change. `hot_modules/scripts/chess_setup.js` (`ChessSetup.setupBoard`) is one-time System 1 vision calibration only, never called during normal play.
 
 `JoyMiniBot.handle(text)` runs via `SkydiveForeground.localCommand()` / `SteerActivity.localMiniBotReply()`. Every row below returns a local string in `<10ms` and **never falls through to `peer.steer()` / LLM**; unmatched text returns `null` → AI pool.
 
@@ -133,7 +135,10 @@ Upstream base: `fundotinc/joyride` (MIT, Skydive port). This fork adds the multi
 | `test touch` / `test 10-finger` / `multi-touch test` | direct | `agent.touchTest()` → `NativeDiagnostics.testTenFinger()` → `SkydiveGesture.testTenFinger()` (native coordinates, v0.3.3 spread queued) |
 | `test 10-finger spread` / `test 10 finger spread` / `spread 10 fingers` / `spread fingers` | `tenFingerSpread()` | `JoyCursors.multiTouch` / `agent.multiTouch`: 2 rows x 5, `x=100/300/500/700/900`, `y=350/650`, distinct `strokeId`, `startTimeMs≈0`, `durationMs=300` |
 | `pool demo` / `test pool` | guarded `PoolCoPilot.demo()` | `scripts/pool_aim.js:169`, `JSON.stringify` |
-| `chess demo` / `test chess` | guarded `ChessCoPilot.demo()` | `scripts/chess_prediction.js:77`, `JSON.stringify` |
+| `chess demo` / `test chess` | guarded `ChessCoPilot.demo()` | `scripts/chess_prediction.js` offline minimax, `<160 char` JSON with `offline:true` & `ms` |
+| `chess fen <FEN>` | `ChessCoPilot.solveFromFen` + `draw` | offline minimax → Green/Yellow/Red arrows from workspace layout |
+| `chess layout <package>` | `ChessCoPilot.getBoardLayout` | `workspace/{package}/chess/board_layout.json` fact |
+| `chess setup <package>` | one-time setup hint | `scripts/chess_setup.js` → `await ChessSetup.setupBoard("<package>")` (System 1, never during play) |
 | `touch shield status` / `touchshield status` | `touchShieldStatus(false)` | `memory.getFact('touch_shield_state','unknown')` (`""` → `"unknown"`) |
 | `touch shield` / `touchshield` | `touchShieldStatus(true)` | `overlay.setTouchLock(false)` + fact read |
 | `memory.recall("key")` / `memory.recall('key')` / `recall key` | `recallFact(raw)` | `memory.recall(key)` → raw value or `"null"` (`AgentBridge.kt:94`) |

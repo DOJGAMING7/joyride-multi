@@ -1,11 +1,32 @@
 # Joyride Hot-Module Update History
 
 Visible proof after **Install → Restart Engine** in Settings ⚙️:
-- Native 2-second Toast: **`JoyEngine v1.3.2 Ready`** (reads live manifest version).
-- Hot-Sync status line shows `Joyride Self-Learning Core v1.3.2 · N files · Engine ready in ...ms`.
+- Native 2-second Toast: **`JoyEngine v1.3.3 Ready`** (reads live manifest version).
+- Hot-Sync status line shows `Joyride Self-Learning Core v1.3.3 · N files · Engine ready in ...ms`.
 - `core/history.js` (`JoyHistory`) saves the **formatted full release notes for every mini-update** into Settings ⚙️ → Workspace → **Facts** → `hot_update_history`, plus `hot_update_summary`, `hot_engine_version`, `hot_engine_history`, `hot_engine_banner`.
 - `core/tools_registry.js` (`JoyTools`) saves all 9 active engine tools (name, version, `ACTIVE`, description) into Workspace → **Facts** → `installed_tools` (and `installed_tools_json`, `installed_tools_count`) on every Restart Engine.
 - A crisp, pass-through color-coded summary badge (all 10 F1–F10 colors + Green added / Gold fixed / Cyan history markers) flashes on the capture-visible canvas and auto-clears natively in ~480ms.
+
+## v1.3.3 — 2026-12-26 (ZERO-REBUILD HOT ENGINE — CHESSCOPILOT SYSTEM 2 OFFLINE MINIMAX)
+**Version:** 1.3.3 · **Current Build Summary:** Zero-rebuild v1.3.3 hot engine: ChessCoPilot System 2 offline minimax, per-app workspace board layout, orientation-correct arrows and compact offline demo(). Screen-share only, no injection; coordinates from live screen, not hardcoded.
+**Files:** `manifest.json`, `UPDATE_HISTORY.md`, `config/learning.json`, `core/bridge.js`, `core/history.js`, `core/minibot.js`, `core/tools_registry.js`, `scripts/chess_prediction.js`, `scripts/chess_setup.js`
+
+**Root cause:** `scripts/chess_prediction.js` v1.2.0 called `llm.callTextParallel` with 3 prompts and used a hardcoded `BOARD = { x1:150, y1:150, x2:850, y2:850, square:87.5 }`, so every arrow depended on cloud latency/invention and fixed screen coordinates.
+
+### System 2 — 100% offline minimax engine (`scripts/chess_prediction.js`)
+- **Zero `llm.*` / zero `net.*`** in the reflex path. `FEN -> legal moves -> minimax -> arrows -> touch` computed entirely in QuickJS.
+- Full legal chess: FEN ↔ 8×8 board (`PNBRQK`/`pnbrqk`), pawn single/double/promotion/en passant, knight, bishop, rook, queen, king, castling rights update, check/checkmate/stalemate and 50-move draw.
+- Evaluation: material (`p=100 n=320 b=330 r=500 q=900 k=20000`) + piece-square tables + bishop pair.
+- Search: alpha-beta pruning, iterative deepening, MVV-LVA captures, checks/promotions and killer-move ordering, time + node caps so mobile stays <1s; `easy` depth 2 with ±15% deterministic eval noise, `normal` depth 4, `pro` depth 6 (falls back to deepest completed depth when the budget expires).
+- Returns `{best, backup, threat, eval, ms, offline:true, ...}`; `threat` is the opponent's best reply to `best` computed by the same offline search.
+- `ChessCoPilot.demo()` returns compact `<160 char` JSON (`drawn`, `best`, `backup`, `threat`, `eval`, `offline:true`, `ms`) so Tools → ChessCoPilot Quick Test never truncates before `offline`/`ms`; full details are saved in `chess_last_result`.
+
+### Per-app workspace board layout & live coordinates
+- Layout key: `workspace/{package}/chess/board_layout.json`, stored via `memory.saveFact` with `board {x, y, size, cell}`, `orientation` (`white_bottom` / `black_bottom`), `piece_templates`, `last_verified`, `confidence`.
+- `square_to_pixel(sq, layout)` maps any square to the 0..1000 normalized grid with orientation flip; green best / yellow backup / red threat arrows are 7px wide via `JoyCursors.vectorArrow` and re-render on FEN change with a 4s visibility window cleared by `refresh()` / `demo()`.
+- `readBoard(packageName, sampleSquare)` samples 64 square centers from a live MediaProjection screenshot → template match → FEN; returns clean `NO_LAYOUT`, `NO_PIXEL_BRIDGE` or `LOW_CONFIDENCE` codes instead of guessing. `refresh()` calls `readBoard` → `solveFromFen` → `draw` only when the FEN changes. The pure-JS pixel-bridge seam (`sampleSquare`) is ready for the v1.3.4 native pixel bridge; `solveFromFen(fen, difficulty)` is the full offline acceptance path today.
+- `scripts/chess_setup.js` (`ChessSetup.setupBoard(packageName)`) is the **one-time System 1 vision calibration** using `llm.callVision` to save board rect, orientation and 16×16 piece templates into the per-app workspace. It is never called during normal play.
+- `JoyMiniBot` adds `chess fen <FEN>` (offline solve + draw), `chess layout <package>` and `chess setup <package>` hints; `JoyrideCore.chessDemo()` added.
 
 ## v1.3.2 — 2026-12-26 (ZERO-REBUILD HOT ENGINE — MINIBOT DIAGNOSTIC ROUTING + 10-FINGER SPREAD)
 **Version:** 1.3.2 · **Current Build Summary:** Zero-rebuild v1.3.2 hot engine: MiniBot diagnostic commands route directly to native bridge / offline co-pilots with zero LLM fallthrough, raw memory.recall and 10-finger spread proof.

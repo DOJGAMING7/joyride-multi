@@ -5,8 +5,8 @@
 // color-coded summary flashes on the capture-visible canvas (auto-clears natively).
 
 var JoyHistory = (function () {
-  var VERSION = '1.3.2';
-  var BANNER = 'JoyEngine v1.3.2 Ready';
+  var VERSION = '1.3.3';
+  var BANNER = 'JoyEngine v1.3.3 Ready';
 
   var HISTORY = [
     {
@@ -176,6 +176,34 @@ var JoyHistory = (function () {
         'Add test 10-finger spread local 10-stroke coordinate proof via agent.multiTouch',
         'Bump hot engine to v1.3.2 with versioned history, banner and tool registry update'
       ]
+    },
+    {
+      version: '1.3.3',
+      date: '2026-12-26',
+      addedFeatures: [
+        'ChessCoPilot v1.3.3 SYSTEM 2 (100% offline): pure-JS full legal chess move generator, material + piece-square tables, alpha-beta + iterative deepening + MVV-LVA/check/killer move ordering, easy depth 2 with +/-15% eval noise, normal depth 4, pro depth 6 (time/node-capped <1s on mobile), returning {best, backup, threat, eval, ms, offline:true}',
+        'Per-app workspace board layout at workspace/{package}/chess/board_layout.json (board {x,y,size,cell}, orientation, piece_templates, last_verified, confidence), square_to_pixel with orientation flip on the 0..1000 normalized grid, readBoard(packageName) 64-square template matching with NO_LAYOUT / NO_PIXEL_BRIDGE / LOW_CONFIDENCE codes, and live refresh re-render on FEN change with 4s arrow visibility',
+        'scripts/chess_setup.js: one-time System 1 vision calibration (setupBoard(packageName), never called during normal play), plus MiniBot chess fen / chess layout / chess setup commands and compact <160 char offline ChessCoPilot.demo() for Tools Quick Test',
+        'Version bump to v1.3.3 across manifest, bridge, learning config, tool registry, history and startup banner (JoyEngine v1.3.3 Ready)'
+      ],
+      bugFixes: [
+        'Removed all llm.* and net.* calls from scripts/chess_prediction.js — reflex path is 100% offline with zero cloud latency',
+        'Removed hardcoded board square coordinates from normal play: real board reads require a live-captured per-app workspace layout; arrows map from that layout or the orientation-flipped square_to_pixel grid',
+        'Compact demo() JSON (<160 chars) so Tools Quick Test no longer truncates before offline:true and ms'
+      ],
+      currentBuildSummary: 'Zero-rebuild v1.3.3 hot engine: ChessCoPilot System 2 offline minimax, per-app workspace board layout, orientation-correct arrows and compact offline demo(). Screen-share only, no injection; coordinates from live screen, not hardcoded.',
+      files: [
+        'manifest.json', 'UPDATE_HISTORY.md',
+        'config/learning.json', 'core/bridge.js', 'core/history.js',
+        'core/minibot.js', 'core/tools_registry.js',
+        'scripts/chess_prediction.js', 'scripts/chess_setup.js'
+      ],
+      changes: [
+        'Replace ChessCoPilot llm.callTextParallel with pure-JS offline minimax (alpha-beta, iterative deepening, move ordering)',
+        'Add per-app workspace board layout, square_to_pixel orientation flip, readBoard template matching and live refresh',
+        'Add scripts/chess_setup.js one-time System 1 vision calibration and MiniBot chess fen/layout/setup commands',
+        'Bump hot engine to v1.3.3 with versioned history, banner and compact offline demo()'
+      ]
     }
   ];
 
@@ -212,8 +240,8 @@ var JoyHistory = (function () {
   function summary() {
     var e = latest();
     return BANNER + ' | v' + e.version + ' (' + e.date + ') | ' +
-      'Added: MiniBot native diagnostic routing (pool/chess/touch shield/memory.recall) and 10-finger spread proof | ' +
-      'Fixed: diagnostic commands no longer fall through to LLM, raw memory.recall values, touch shield state read';
+      'Added: 100% offline ChessCoPilot minimax, per-app workspace board layout, orientation-correct arrows and one-time System 1 board setup | ' +
+      'Fixed: zero llm.*/net.* in reflex path, no hardcoded play coordinates, compact <160 char demo()';
   }
 
   /** Crisp, self-expiring pass-through badge: F1-F10 color spectrum + green/gold markers. */
