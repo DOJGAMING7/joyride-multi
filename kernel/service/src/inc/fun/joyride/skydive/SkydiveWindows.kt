@@ -1,6 +1,7 @@
 package inc.`fun`.joyride.skydive
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.InputMethod
 import android.app.KeyguardManager
 import android.content.Intent
@@ -127,6 +128,21 @@ class SkydiveWindows : AccessibilityService() {
         if (field != null && (field.isPassword || SkydiveEditor.sensitive(field.inputType))) return null
         return Target(focused.id, pkg, all.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }?.id,
             field?.takeIf { it.isEditable }, input)
+    }
+
+    /**
+     * Runtime gesture capability check. Mirrors android:canPerformGestures="true"
+     * declared in accessibility.xml. AccessibilityService exposes no `canPerformGestures`
+     * method — the runtime signal is the CAPABILITY_CAN_PERFORM_GESTURES bit on
+     * AccessibilityServiceInfo (API 24+).
+     */
+    fun canPerformGestures(): Boolean {
+        return try {
+            val info = serviceInfo ?: return false
+            (info.capabilities and AccessibilityServiceInfo.CAPABILITY_CAN_PERFORM_GESTURES) != 0
+        } catch (_: Throwable) {
+            false
+        }
     }
 }
 
