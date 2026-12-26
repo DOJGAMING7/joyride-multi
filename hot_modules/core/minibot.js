@@ -174,10 +174,18 @@ var JoyMiniBot = (function () {
       try { return JSON.stringify(PoolCoPilot.demo()); }
       catch (e) { return 'Pool demo error: ' + (e && e.message ? e.message : 'failed'); }
     }
-    if (t === 'chess demo' || t === 'test chess') {
+    // v1.3.3.1: chess demo is ALWAYS the same path as Tools Quick Test (JSON + arrows).
+    // Regex + punctuation stripping prevents any fallthrough to LLM difficulty-option answers.
+    var tc = t.replace(/[.!?]+$/, '').trim();
+    if (tc === 'chess' || /^chess\s+(demo|preview|test|run|show|arrows)$/.test(tc) ||
+        tc === 'demo chess' || tc === 'test chess' || tc === 'test chess demo') {
       if (typeof ChessCoPilot === 'undefined') return 'ChessCoPilot not loaded';
       try { return JSON.stringify(ChessCoPilot.demo()); }
       catch (e) { return 'Chess demo error: ' + (e && e.message ? e.message : 'failed'); }
+    }
+    if (t === 'chess difficulty' || t === 'chess levels' || t === 'chess modes') {
+      return 'Chess difficulty: easy (depth 2, +/-15% noise), normal (depth 4), pro (depth 6 <1s). ' +
+        'Set with "play easy" / "play normal" / "play pro". Run "chess demo" for JSON + arrows.';
     }
     if (/^chess\s+fen\b/.test(t)) {
       if (typeof ChessCoPilot === 'undefined') return 'ChessCoPilot not loaded';
@@ -224,7 +232,7 @@ var JoyMiniBot = (function () {
   function install() { persist(); return stats(); }
 
   return {
-    VERSION: '1.3.3', state: state, handle: handle, route: handle,
+    VERSION: '1.3.3.1', state: state, handle: handle, route: handle,
     stop: stop, setMode: setMode, stats: stats, install: install
   };
 })();

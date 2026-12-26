@@ -1,11 +1,24 @@
 # Joyride Hot-Module Update History
 
 Visible proof after **Install → Restart Engine** in Settings ⚙️:
-- Native 2-second Toast: **`JoyEngine v1.3.3 Ready`** (reads live manifest version).
-- Hot-Sync status line shows `Joyride Self-Learning Core v1.3.3 · N files · Engine ready in ...ms`.
+- Native 2-second Toast: **`JoyEngine v1.3.3.1 Ready`** (reads live manifest version).
+- Hot-Sync status line shows `Joyride Self-Learning Core v1.3.3.1 · N files · Engine ready in ...ms`.
 - `core/history.js` (`JoyHistory`) saves the **formatted full release notes for every mini-update** into Settings ⚙️ → Workspace → **Facts** → `hot_update_history`, plus `hot_update_summary`, `hot_engine_version`, `hot_engine_history`, `hot_engine_banner`.
 - `core/tools_registry.js` (`JoyTools`) saves all 9 active engine tools (name, version, `ACTIVE`, description) into Workspace → **Facts** → `installed_tools` (and `installed_tools_json`, `installed_tools_count`) on every Restart Engine.
 - A crisp, pass-through color-coded summary badge (all 10 F1–F10 colors + Green added / Gold fixed / Cyan history markers) flashes on the capture-visible canvas and auto-clears natively in ~480ms.
+
+## v1.3.3.1 — 2026-12-26 (ZERO-REBUILD HOT ENGINE — ARROW VISIBILITY + CHESS DEMO ROUTE)
+**Version:** 1.3.3.1 · **Current Build Summary:** Zero-rebuild v1.3.3.1 hot engine: verified arrow `drawLine` success, center-screen 10s demo/preview arrows, honest `draw_errors` diagnostics and unified `chess demo` route. Live play arrows remain 4s.
+**Files:** `manifest.json`, `UPDATE_HISTORY.md`, `config/learning.json`, `core/cursors.js`, `core/history.js`, `core/minibot.js`, `core/tools_registry.js`, `scripts/chess_prediction.js`
+
+**Root cause:** `JoyCursors.vectorArrow()` called `overlay.drawLine(...)` but discarded its Boolean return and always returned `true`. Because `AgentBridge.dispatch()` returns `false` when no screen-share session (`SkydiveForeground.active`) is running — and `SkydiveForeground.dispatch()` returns `done(false)` when `active !== this` — `drawn:3` was a false positive: zero lines were ever painted. In addition, `demo()` drew arrows on the uncalibrated `DEFAULT_LAYOUT` rect (150,150,700), and `chess demo` could fall through to the cloud LLM (returning difficulty options) instead of `ChessCoPilot.demo()`.
+
+### Fixes
+- `core/cursors.js`: `vectorArrow()` tracks every `overlay.drawLine()` result and returns `true` only when **all** segments return `true`; `linesVisible` guard unchanged.
+- `scripts/chess_prediction.js`: `renderArrows()` increments `drawn` only on successful `vectorArrow()`; `drawDemoArrows()` draws 3 explicit center-screen 0..1000 preview arrows (`[300,300]→[500,400]`, `[400,400]→[600,500]`, `[500,300]→[700,500]`) for 10s (`DEMO_TTL_MS=10000`) when no workspace board layout exists; live play stays `ARROW_TTL_MS=4000` via `ttlMs('demo'|'live')`.
+- Error truth: `memory.saveFact('last_chess_draw_error', ...)` on every draw, `draw_errors` + `hint:"start_share"` in compact `<160 char` demo JSON, full `errors` array in `chess_last_result`; failed draws are never cached.
+- `core/minibot.js`: `chess demo` / `test chess` / `chess` / `chess preview` (punctuation-tolerant) now take the exact same `ChessCoPilot.demo()` path as Tools → ChessCoPilot Quick Test; difficulty selection separated into `chess difficulty`.
+- Version bumped to `1.3.3.1` across manifest, banner, bridge, learning config, tool registry, history, setup helper and docs.
 
 ## v1.3.3 — 2026-12-26 (ZERO-REBUILD HOT ENGINE — CHESSCOPILOT SYSTEM 2 OFFLINE MINIMAX)
 **Version:** 1.3.3 · **Current Build Summary:** Zero-rebuild v1.3.3 hot engine: ChessCoPilot System 2 offline minimax, per-app workspace board layout, orientation-correct arrows and compact offline demo(). Screen-share only, no injection; coordinates from live screen, not hardcoded.

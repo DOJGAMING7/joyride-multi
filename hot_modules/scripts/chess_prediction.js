@@ -1,10 +1,12 @@
-// CHESS-PREDICTION Co-Pilot — v1.3.3 SYSTEM 2 (100% OFFLINE ENGINE).
+// CHESS-PREDICTION Co-Pilot — v1.3.3.1 SYSTEM 2 (100% OFFLINE ENGINE).
 // Zero AI API calls, zero network calls. Pixel/FEN -> minimax -> draw -> touch.
 // Per-app board layout is read from workspace/{package}/chess/board_layout.json.
 // One-time System 1 vision calibration lives in scripts/chess_setup.js only.
+// v1.3.3.1: verified drawLine success, center-screen demo arrows, 10s demo visibility,
+// error surfacing via last_chess_draw_error + draw_errors.
 
 var ChessCoPilot = (function () {
-  var VERSION = '1.3.3';
+  var VERSION = '1.3.3.1';
   var GREEN = '#34c759', YELLOW = '#ffd600', RED = '#ff5252';
   var START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   var DEFAULT_LAYOUT = {
@@ -19,9 +21,16 @@ var ChessCoPilot = (function () {
     normal: { depth: 4, budgetMs: 170, nodeCap: 10000, noise: 0 },
     pro:    { depth: 6, budgetMs: 300, nodeCap: 20000, noise: 0 }
   };
-  var ARROW_TTL_MS = 4000; // 3-5s visible; cleared on next refresh()/demo() tick
-  var ARROW_WIDTH = 7;     // 6-8px thickness
-  var lastDrawAt = 0, lastFen = '', lastDemo = null;
+  var ARROW_TTL_MS = 4000;   // live play: 3-5s visible; cleared on next refresh() tick
+  var DEMO_TTL_MS = 10000;   // demo/preview: 10s visible so arrows can be seen after reading JSON
+  var ARROW_WIDTH = 7;       // 6-8px thickness
+  // Center-screen safe preview coords (0..1000 grid) for demo when no chess board is calibrated.
+  var DEMO_ARROWS = [
+    { from: [300, 300], to: [500, 400], key: 'best' },
+    { from: [400, 400], to: [600, 500], key: 'backup' },
+    { from: [500, 300], to: [700, 500], key: 'threat' }
+  ];
+  var lastDrawAt = 0, lastFen = '', lastDemo = null, lastDemoKey = '', lastDrawErrors = [];
   var VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
   var MATE = 100000;
   var FILES = 'abcdefgh';
@@ -62,8 +71,16 @@ var ChessCoPilot = (function () {
     var cfg = useConfig(), c = cfg.colors || cfg;
     return { best: c.best || GREEN, backup: c.backup || YELLOW, threat: c.threat || RED };
   }
-  function ttlMs() { return Number(useConfig().arrowTtlMs) || ARROW_TTL_MS; }
+  function ttlMs(mode) {
+    var cfg = useConfig();
+    return Number(mode === 'demo' ? cfg.demoArrowTtlMs : cfg.arrowTtlMs) ||
+      (mode === 'demo' ? DEMO_TTL_MS : ARROW_TTL_MS);
+  }
   function arrowWidth() { return Number(useConfig().arrowWidth) || ARROW_WIDTH; }
+  function saveDrawError(errors) {
+    try { memory.saveFact('last_chess_draw_error', errors.length ? JSON.stringify(errors) : ''); }
+    catch (e) {}
+  }
 
   // ---------- Workspace board layout (per app package) ----------
   function workspaceKey(packageName) {
@@ -512,34 +529,69 @@ var ChessCoPilot = (function () {
       y: Math.round(l.board.y + (7 - rank) * cell + cell / 2)
     };
   }
+  function errText(e) { return e && e.message ? e.message : 'error'; }
   function drawMove(from, to, color, layout, width) {
     var a = squareCenter(from, layout), b = squareCenter(to, layout);
     if (!a || !b) return false;
     var ok = JoyCursors.vectorArrow(a.x, a.y, b.x, b.y, color, width || 7, 0);
-    overlay.animateRipple(b.x, b.y, color);
-    overlay.finger(1, a.x, a.y);
-    return ok;
+    try { overlay.animateRipple(b.x, b.y, color); overlay.finger(1, a.x, a.y); } catch (e) {}
+    return ok === true;
+  }
+  /** Only increments drawn when every overlay.drawLine() in vectorArrow returns true. */
+  function renderArrows(specs) {
+    var errors = [], count = 0, failed = 0, w = arrowWidth();
+    try {
+      if (overlay.clear() !== true) errors.push('overlay.clear_failed');
+    } catch (e) { errors.push('overlay.clear:' + errText(e)); }
+    for (var i = 0; i < specs.length; i++) {
+      var s = specs[i];
+      try {
+        if (JoyCursors.vectorArrow(s.ax, s.ay, s.bx, s.by, s.color, w, 0) === true) {
+          try { overlay.animateRipple(s.bx, s.by, s.color); overlay.finger(1, s.ax, s.ay); } catch (e2) {}
+          count++;
+        } else { failed++; errors.push(s.key + ':drawLine_false'); }
+      } catch (e) { failed++; errors.push(s.key + ':' + errText(e)); }
+    }
+    lastDrawAt = Date.now();
+    lastDrawErrors = errors;
+    saveDrawError(errors);
+    return { drawn: count, draw_errors: failed, errors: errors };
   }
   function draw(moves, layout) {
     moves = moves || {};
     var c = colors(), l = layout || activeLayout();
-    try { overlay.clear(); } catch (e) {}
     var best = moves.best || '', backup = moves.backup || '', threat = moves.threat || '';
-    var count = 0, w = arrowWidth();
-    if (best.length >= 4) { if (drawMove(best.slice(0, 2), best.slice(2, 4), c.best, l, w)) count++; }
-    if (backup.length >= 4) { if (drawMove(backup.slice(0, 2), backup.slice(2, 4), c.backup, l, w)) count++; }
-    if (threat.length >= 4) { if (drawMove(threat.slice(0, 2), threat.slice(2, 4), c.threat, l, w)) count++; }
-    var out = { drawn: count, best: best, backup: backup, threat: threat };
+    var specs = [];
+    function add(move, color, key) {
+      if (move.length < 4) return;
+      var a = squareCenter(move.slice(0, 2), l), b = squareCenter(move.slice(2, 4), l);
+      if (a && b) specs.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y, color: color, key: key });
+    }
+    add(best, c.best, 'best');
+    add(backup, c.backup, 'backup');
+    add(threat, c.threat, 'threat');
+    var r = renderArrows(specs);
+    var out = { drawn: r.drawn, draw_errors: r.draw_errors, best: best, backup: backup, threat: threat };
     if (moves.eval !== undefined) out.eval = moves.eval;
     if (moves.ms !== undefined) out.ms = moves.ms;
     if (moves.depth !== undefined) out.depth = moves.depth;
-    lastDrawAt = Date.now();
     try { memory.saveFact('chess_last_result', JSON.stringify(out)); } catch (e) {}
     return out;
   }
+  /** Center-screen demo arrows (10s visible) when no calibrated chess board layout exists. */
+  function drawDemoArrows() {
+    var c = colors(), specs = [];
+    for (var i = 0; i < DEMO_ARROWS.length; i++) {
+      var d = DEMO_ARROWS[i];
+      specs.push({ ax: d.from[0], ay: d.from[1], bx: d.to[0], by: d.to[1],
+                   color: c[d.key], key: d.key });
+    }
+    return renderArrows(specs);
+  }
   function clearArrows() {
     try { overlay.clear(); } catch (e) {}
-    lastDrawAt = 0; lastFen = ''; lastDemo = null;
+    lastDrawAt = 0; lastFen = ''; lastDemo = null; lastDemoKey = ''; lastDrawErrors = [];
+    saveDrawError([]);
     return true;
   }
 
@@ -608,7 +660,7 @@ var ChessCoPilot = (function () {
     var last = '';
     try { last = memory.getFact('chess_last_fen'); } catch (e) {}
     if (last === read.fen) {
-      if (lastDrawAt && Date.now() - lastDrawAt >= ttlMs()) {
+      if (lastDrawAt && Date.now() - lastDrawAt >= ttlMs('live')) {
         clearArrows();
         return { ok: true, expired: true, fen: read.fen };
       }
@@ -621,13 +673,24 @@ var ChessCoPilot = (function () {
     return solved;
   }
 
-  /** ChessCoPilot.demo() — 100% offline; compact <160 char JSON for Tools Quick Test & MiniBot. */
+  /**
+   * ChessCoPilot.demo() — 100% offline; compact <160 char JSON for Tools Quick Test & MiniBot.
+   * v1.3.3.1: center-screen preview arrows when no calibrated board exists; 10s visibility;
+   * drawn counts ONLY successful overlay.drawLine() calls; draw_errors surfaces failures.
+   */
   function demo(difficulty, packageName) {
     var layout = activeLayout(packageName);
-    if (lastDemo && lastFen === START_FEN && Date.now() - lastDrawAt < ttlMs()) return lastDemo;
-    var solved = solveFromFen(START_FEN, difficulty || useConfig().difficulty || 'pro', layout.package);
-    var drawn = draw(solved, layout);
+    var level = difficulty || useConfig().difficulty || 'pro';
+    var key = level + '|' + layout.package;
+    // Cache only the offline solve; ALWAYS redraw so cached JSON can never claim
+    // drawn:3 after overlay.clear() or a screen-share session restart.
+    var solved = (lastDemo && lastDemoKey === key) ? lastDemo :
+      solveFromFen(START_FEN, level, layout.package);
+    var uncalibrated = layout.package === 'default';
+    var drawn = uncalibrated ? drawDemoArrows() : draw(solved, layout);
     lastFen = START_FEN;
+    lastDemo = solved;
+    lastDemoKey = key;
     var result = {
       drawn: drawn.drawn,
       best: solved.best,
@@ -637,13 +700,17 @@ var ChessCoPilot = (function () {
       offline: true,
       ms: solved.ms
     };
-    lastDemo = result;
+    if (drawn.draw_errors > 0) {
+      result.draw_errors = drawn.draw_errors;
+      result.hint = 'start_share';
+    }
     var details = {
-      offline: true, drawn: drawn.drawn, best: solved.best, backup: solved.backup,
+      offline: true, drawn: drawn.drawn, draw_errors: drawn.draw_errors,
+      errors: drawn.errors, best: solved.best, backup: solved.backup,
       threat: solved.threat, eval: solved.eval, ms: solved.ms,
       depth: solved.depth, nodes: solved.nodes, difficulty: solved.difficulty,
       fen: solved.fen,
-      source: layout.package === 'default' ? 'starting_fen_default_rect_uncalibrated' : 'workspace_layout',
+      source: uncalibrated ? 'center_screen_preview_arrows' : 'workspace_layout',
       layout: layout.package
     };
     try { memory.saveFact('chess_last_result', JSON.stringify(details)); } catch (e) {}
@@ -655,14 +722,17 @@ var ChessCoPilot = (function () {
     START_FEN: START_FEN,
     DIFFICULTY: DIFFICULTY,
     ARROW_TTL_MS: ARROW_TTL_MS,
+    DEMO_TTL_MS: DEMO_TTL_MS,
+    DEMO_ARROWS: DEMO_ARROWS,
     COLORS: colors(),
     DEFAULT_LAYOUT: DEFAULT_LAYOUT,
+    lastDrawErrors: function () { return lastDrawErrors.slice(); },
     parseFen: parseFen, toFen: toFen, sqIndex: sqIndex, sqName: sqName,
     makeMove: makeMove, genLegal: genLegal, evaluate: evaluate, solveFromFen: solveFromFen,
     getBoardLayout: getBoardLayout, saveBoardLayout: saveBoardLayout,
     workspaceKey: workspaceKey, activeLayout: activeLayout,
     squareCenter: squareCenter, square_to_pixel: squareCenter, matchTemplate: matchTemplate,
     readBoard: readBoard, refresh: refresh, draw: draw, drawMove: drawMove,
-    clearArrows: clearArrows, analyze: solveFromFen, demo: demo
+    drawDemoArrows: drawDemoArrows, clearArrows: clearArrows, analyze: solveFromFen, demo: demo
   };
 })();

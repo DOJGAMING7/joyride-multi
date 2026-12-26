@@ -39,14 +39,20 @@ var JoyCursors = (function () {
     return true;
   }
 
-  /** Straight or gently curved vector arrow (quadratic Bezier sampled into lines). */
+  /** Straight or gently curved vector arrow (quadratic Bezier sampled into lines).
+   *  Returns true ONLY when every overlay.drawLine call succeeds (native returns a Boolean).
+   *  v1.3.3.1: never swallow a false/failed drawLine — callers must see the error. */
   function vectorArrow(x1, y1, x2, y2, colorName, width, bend) {
     if (!linesVisible) return false;
     var c = colorName || '#00e5ff';
     var w = width || 4;
     var b = Number(bend) || 0;
+    var ok = true;
+    function seg(ax, ay, bx, by) {
+      if (overlay.drawLine(ax, ay, bx, by, c, w) !== true) ok = false;
+    }
     if (b === 0) {
-      overlay.drawLine(x1, y1, x2, y2, c, w);
+      seg(x1, y1, x2, y2);
     } else {
       var dx = x2 - x1, dy = y2 - y1;
       var len = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -57,16 +63,16 @@ var JoyCursors = (function () {
         var t = i / 8, u = 1 - t;
         var nx = u * u * x1 + 2 * u * t * cx + t * t * x2;
         var ny = u * u * y1 + 2 * u * t * cy + t * t * y2;
-        overlay.drawLine(px, py, nx, ny, c, w);
+        seg(px, py, nx, ny);
         px = nx; py = ny;
       }
     }
     var ang = Math.atan2(y2 - y1, x2 - x1);
     var head = 22;
     var a1 = ang + 2.55, a2 = ang - 2.55;
-    overlay.drawLine(x2, y2, x2 + Math.cos(a1) * head, y2 + Math.sin(a1) * head, c, w);
-    overlay.drawLine(x2, y2, x2 + Math.cos(a2) * head, y2 + Math.sin(a2) * head, c, w);
-    return true;
+    seg(x2, y2, x2 + Math.cos(a1) * head, y2 + Math.sin(a1) * head);
+    seg(x2, y2, x2 + Math.cos(a2) * head, y2 + Math.sin(a2) * head);
+    return ok;
   }
 
   /** Curved drag trail for a moving finger, ending with a spawn flash. */

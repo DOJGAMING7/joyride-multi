@@ -5,8 +5,8 @@
 // color-coded summary flashes on the capture-visible canvas (auto-clears natively).
 
 var JoyHistory = (function () {
-  var VERSION = '1.3.3';
-  var BANNER = 'JoyEngine v1.3.3 Ready';
+  var VERSION = '1.3.3.1';
+  var BANNER = 'JoyEngine v1.3.3.1 Ready';
 
   var HISTORY = [
     {
@@ -203,6 +203,32 @@ var JoyHistory = (function () {
         'Add per-app workspace board layout, square_to_pixel orientation flip, readBoard template matching and live refresh',
         'Add scripts/chess_setup.js one-time System 1 vision calibration and MiniBot chess fen/layout/setup commands',
         'Bump hot engine to v1.3.3 with versioned history, banner and compact offline demo()'
+      ]
+    },
+    {
+      version: '1.3.3.1',
+      date: '2026-12-26',
+      addedFeatures: [
+        'ChessCoPilot.demo() draws 3 center-screen preview arrows (0..1000 grid) for 10s when no per-app board layout exists; live play stays 4s via ttlMs("demo"|"live")',
+        'MiniBot chess demo / test chess / chess follow the exact same path as Tools Quick Test (compact JSON + arrows) with punctuation-tolerant matching; difficulty moved to separate "chess difficulty" command',
+        'Version bump to v1.3.3.1 across manifest, bridge, learning config, tool registry, history and startup banner (JoyEngine v1.3.3.1 Ready)'
+      ],
+      bugFixes: [
+        'Fixed false-positive drawn:3: JoyCursors.vectorArrow ignored overlay.drawLine() Boolean return and always returned true; now returns true only when every drawLine succeeds',
+        'renderArrows() increments drawn only on successful vectorArrow()/drawLine(), saves last_chess_draw_error fact and surfaces draw_errors + start_share hint in demo JSON',
+        'Fixed uncalibrated default-rect arrows landing off-target: demo uses center-screen preview arrows until a live workspace board layout is calibrated'
+      ],
+      currentBuildSummary: 'Zero-rebuild v1.3.3.1 hot engine: verified arrow drawLine success, center-screen 10s demo/preview arrows, honest draw_errors diagnostics and unified chess demo route. Live play arrows remain 4s.',
+      files: [
+        'manifest.json', 'UPDATE_HISTORY.md',
+        'config/learning.json', 'core/cursors.js', 'core/history.js',
+        'core/minibot.js', 'core/tools_registry.js', 'scripts/chess_prediction.js'
+      ],
+      changes: [
+        'Make JoyCursors.vectorArrow verify every overlay.drawLine() Boolean return',
+        'Add renderArrows()/drawDemoArrows(), 10s demo TTL, last_chess_draw_error fact and draw_errors in demo JSON',
+        'Route chess demo to ChessCoPilot.demo() with exact Tools Quick Test parity; split out chess difficulty',
+        'Bump hot engine to v1.3.3.1 with versioned history, banner and tool registry update'
       ]
     }
   ];

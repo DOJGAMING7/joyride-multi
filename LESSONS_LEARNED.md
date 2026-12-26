@@ -16,6 +16,19 @@ Mandatory reading before any native build or release. These rules come from the 
 - "ChessCoPilot must never call llm.* or net.* — this is System 2 (offline engine) rule. Move computation via minimax only."
 - "Board state reads live screenshot → per-app layout in workspace. Nothing hardcoded."
 
+## v1.3.3.1 Mandatory rules (10 exact — arrow visibility + DOJ architecture lock)
+
+1. "Never count an overlay draw as successful without checking overlay.drawLine()'s Boolean return — vectorArrow() must propagate false from every segment; drawn:3 with invisible arrows is a false positive."
+2. "AgentBridge.dispatch() returns false when SkydiveForeground.active is null and SkydiveForeground.dispatch() returns done(false) when active !== this — always start a screen-share session before drawing arrows, and surface draw_errors + hint:start_share instead of claiming success."
+3. "Never cache demo() JSON to skip drawing: cache only the offline solve and ALWAYS redraw, so overlay.clear() or a restarted session can never leave stale drawn:3 with no arrows."
+4. "Demo/preview arrows must land screen-center (0..1000 grid) when no per-app board layout is calibrated; live play arrows derive from workspace/{package}/chess/board_layout.json and stay 4s while demo/preview stays 10s."
+5. "Every ChessCoPilot draw must persist last_chess_draw_error fact and include draw_errors in demo JSON; failed draws must never be swallowed or silently retried."
+6. "chess demo must follow the exact same path as Tools Quick Test (ChessCoPilot.demo() → compact JSON + arrows), with punctuation-tolerant MiniBot matching; put difficulty selection in a separate chess difficulty command so no LLM difficulty-options answer can appear."
+7. "JoyCursors.vectorArrow must return false on ANY single failed overlay.drawLine() segment — never return true merely because the function reached the end."
+8. "LOCKED DOJ naming: DOJ-AI, DOJ-Engine, DOJ-Agent (INTERPRETER + FINDER + LEARNER, never 'Thinker'), DOJ-Commander, DOJ-Tools, DOJ-Workspace; happy path WATCHER → COMPUTE → RUNNER → CORE, FIXER on errors only, LEARNER on success only, no BALANCER."
+9. "DOJ safety/learning contract: phrases.json fuzzy match ≥0.7 offline → System 1 on miss → save phrase; script metadata {name, version, preconditions, expected_result, on_failure, max_ms, safety}; trust draft→verified→trusted→broken with Preview gate (draw arrows, zero touches); theme_hash per board_layout.json; 5 learning types via Observe→Distill→Crystallize gate; rails forbidden_packages, max_taps_per_minute 60, require_confirm_for, max_session_minutes 30."
+10. "Native overlay draw truthfulness (SkydiveForeground.dispatch done(true) even when controls==null) is queued for the ONE consolidated v0.3.3 native build — never patch Kotlin inside a hot-module-only push."
+
 ## Baseline rules (Phase 5 — verbatim)
 
 - "Do not bundle Phase 2 native items during Phase 1 hot-module mode."

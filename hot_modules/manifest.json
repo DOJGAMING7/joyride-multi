@@ -1,10 +1,10 @@
 {
   "name": "Joyride Self-Learning Core",
-  "version": "1.3.3",
-  "description": "Zero-rebuild hot-reload engine: live 9-tool registry, 100% offline ChessCoPilot System 2 minimax + per-app workspace board layout, 8 Ball Pool dual-thumb co-pilot & auto-pilot, <10ms MiniBot diagnostic routing, raw memory.recall, 10-finger spread proof, 10-color cursors, self-learning playbook and versioned update history.",
+  "version": "1.3.3.1",
+  "description": "Zero-rebuild hot-reload engine: live 9-tool registry, 100% offline ChessCoPilot System 2 minimax + per-app workspace board layout + verified arrow visibility, 8 Ball Pool dual-thumb co-pilot & auto-pilot, <10ms MiniBot diagnostic routing, raw memory.recall, 10-finger spread proof, 10-color cursors, self-learning playbook and versioned update history.",
   "autorun": false,
   "entry": "core/bridge.js",
-  "banner": "JoyEngine v1.3.3 Ready",
+  "banner": "JoyEngine v1.3.3.1 Ready",
   "history": [
     {
       "version": "1.0.0",
@@ -175,6 +175,31 @@
         "core/tools_registry.js",
         "scripts/chess_prediction.js",
         "scripts/chess_setup.js"
+      ]
+    },
+    {
+      "version": "1.3.3.1",
+      "date": "2026-12-26",
+      "addedFeatures": [
+        "ChessCoPilot.demo() now draws 3 center-screen preview arrows (0..1000 grid) for 10s when no per-app board layout is calibrated; live play arrows stay 4s with ttlMs('demo'|'live') split",
+        "MiniBot 'chess demo' / 'test chess' / 'chess' now follow the exact same path as Tools Quick Test (compact JSON + arrows) with punctuation-tolerant matching; difficulty selection moved to separate 'chess difficulty' command",
+        "Version bump to v1.3.3.1 across manifest, bridge, learning config, tool registry, history and startup banner (JoyEngine v1.3.3.1 Ready)"
+      ],
+      "bugFixes": [
+        "Fixed false-positive drawn:3: JoyCursors.vectorArrow previously ignored overlay.drawLine()'s Boolean return and always returned true; it now returns true only when every drawLine call succeeds",
+        "chess_prediction.js renderArrows() increments drawn only on successful vectorArrow()/drawLine(), persists last_chess_draw_error fact and surfaces draw_errors + start_share hint in demo JSON",
+        "Fixed arrows drawn over uncalibrated default board rect (150,150,700) landing off-target: demo uses explicit center-screen preview arrows until a live board layout is calibrated"
+      ],
+      "currentBuildSummary": "Zero-rebuild v1.3.3.1 hot engine: verified arrow drawLine success, center-screen 10s demo/preview arrows, honest draw_errors diagnostics and unified chess demo route. Live play arrows remain 4s.",
+      "files": [
+        "manifest.json",
+        "UPDATE_HISTORY.md",
+        "config/learning.json",
+        "core/cursors.js",
+        "core/history.js",
+        "core/minibot.js",
+        "core/tools_registry.js",
+        "scripts/chess_prediction.js"
       ]
     }
   ],
