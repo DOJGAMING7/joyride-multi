@@ -485,14 +485,14 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
         background = null
         setTextColor(ink)
         contentDescription = "Settings"
-        filterTouchesWhenObscured = true
+        filterTouchesWhenObscured = false
         setOnClickListener { settings() }
     }
     private val menu = ImageButton(context).apply {
         setImageResource(R.drawable.more)
         setBackgroundResource(R.drawable.more_background)
         contentDescription = context.getString(R.string.more_options)
-        filterTouchesWhenObscured = true
+        filterTouchesWhenObscured = false
         setOnClickListener { options(it) }
     }
     private val button = object : Button(context) {
@@ -520,10 +520,14 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
         typeface = Compat.typeface(600)
         gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
         setPadding(0, 0, 0, context.dp(32))
-        filterTouchesWhenObscured = true
+        // Never let our own accessibility overlays obscure the Start / Stop button.
+        filterTouchesWhenObscured = false
         setOnClickListener {
-            val text = input.text.toString().trim()
-            if (text.isNotEmpty()) launch(text) else start()
+            // While a session is live this is always Stop, even if an old task is still in the field.
+            if (text == "Stop") start() else {
+                val typed = input.text.toString().trim()
+                if (typed.isNotEmpty()) launch(typed) else start()
+            }
         }
         setOnLongClickListener { options(menu); true }
     }

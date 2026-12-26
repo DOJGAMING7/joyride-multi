@@ -1,11 +1,27 @@
 # Joyride Hot-Module Update History
 
 Visible proof after **Install → Restart Engine** in Settings ⚙️:
-- Native 2-second Toast: **`JoyEngine v1.3.0 Ready`** (reads live manifest version).
-- Hot-Sync status line shows `Joyride Self-Learning Core v1.3.0 · N files · Engine ready in ...ms`.
+- Native 2-second Toast: **`JoyEngine v1.3.1 Ready`** (reads live manifest version).
+- Hot-Sync status line shows `Joyride Self-Learning Core v1.3.1 · N files · Engine ready in ...ms`.
 - `core/history.js` (`JoyHistory`) saves the **formatted full release notes for every mini-update** into Settings ⚙️ → Workspace → **Facts** → `hot_update_history`, plus `hot_update_summary`, `hot_engine_version`, `hot_engine_history`, `hot_engine_banner`.
 - `core/tools_registry.js` (`JoyTools`) saves all 9 active engine tools (name, version, `ACTIVE`, description) into Workspace → **Facts** → `installed_tools` (and `installed_tools_json`, `installed_tools_count`) on every Restart Engine.
 - A crisp, pass-through color-coded summary badge (all 10 F1–F10 colors + Green added / Gold fixed / Cyan history markers) flashes on the capture-visible canvas and auto-clears natively in ~480ms.
+
+## v1.3.1 — 2026-12-25 (NATIVE v0.3.2 + ZERO-REBUILD HOT ENGINE — ROOT-CAUSE FIXES)
+**Version:** 1.3.1 · **Current Build Summary:** Native v0.3.2 + hot engine v1.3.1: live overlay draw fix, focusable PiP messenger, verified F1-F10 touch path, separate Engine and Tools screens and reliable in-app Stop.
+**Files:** `manifest.json`, `UPDATE_HISTORY.md`, `config/learning.json`, `core/bridge.js`, `core/history.js`, `core/minibot.js`, `core/tools_registry.js`
+
+**Added Features**
+- **Engine screen** (Settings ⚙️ → Engine): QuickJS Running/Stopped status, active hot-module version, manifest URL, last probe/touch result, plus **Restart Engine**, **Engine Status Probe**, **Test Draw Lines**, **Test 10-Finger Touch (F1–F10)** and **Stop AI Session**.
+- **Tools screen** (Settings ⚙️ → Tools): reads `installed_tools` / `installed_tools_json` and lists all 9 ACTIVE tools with version, description and quick test triggers.
+- **SteerActivity focusable messenger** launched from the PiP bar tap / 💬 button: real keyboard input, `<10ms` MiniBot commands (`show lines`, `play normal`, `list tools`, `engine status`, `draw test`, `test 10-finger`), AI pool fallback and immediate inline reply + Toast.
+- Native `agent.engineProbe()`, `agent.touchTest()`, `agent.stopSession()`, `overlay.drawTest()` JS bindings and matching `JoyMiniBot` commands.
+
+**Bug Fixes**
+- **Draw lines root cause fixed**: `JoyOverlayCanvas` clamped `captureW` (540 on the short edge from `SkydiveVideo.captureSize`) up to 1000, doubling X coordinates and pushing lines/circles/ripples/F1–F10 rings off screen; coordinates now map exactly once from the 0..1000 normalized grid.
+- **PipBar messaging root cause fixed**: `TYPE_ACCESSIBILITY_OVERLAY` windows cannot host an IME even after clearing `FLAG_NOT_FOCUSABLE`; `SteerActivity` provides a real focusable input window while the overlay restores non-focusable state on collapse/dismiss.
+- **10-finger multi-touch root cause fixed**: removed the `target == null` hard block, added `canPerformGestures` + stroke validation, two staggered 5-finger waves, `last_touch_error` fact and Toast on `onCancelled` / dispatch failure.
+- **In-app Stop fixed**: removed `filterTouchesWhenObscured` from Home buttons, added **Stop AI Session** to the overflow menu, and removed the early `return` when `session.muted` was null.
 
 ## v1.3.0 — 2026-12-25 (ZERO-REBUILD HOT ENGINE — FEATURES FIRST)
 **Version:** 1.3.0 · **Current Build Summary:** Features-first v1.3.0 hot engine: 9-tool live registry, 8 Ball Pool shared trajectory lines + F1/F2 dual-thumb auto-pilot, MiniBot difficulty-aware power scaling. Native UI polish and `tools/*.kt` split queued for one consolidated build at the end.

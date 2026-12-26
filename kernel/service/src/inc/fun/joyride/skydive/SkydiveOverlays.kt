@@ -86,6 +86,15 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
 
     fun canvasLayer() = canvas
 
+    /** One-tap visible draw proof, also saved as a fact by SkydiveForeground. */
+    fun testDrawLines(): String {
+        val result = canvas.selfTest()
+        banner.translationX = 2f * maxOf(layer.width, layer.height)
+        return result
+    }
+
+    fun diagnostics(): String = canvas.diagnostics() + " · overlayWindow=${layer.isAttachedToWindow}"
+
     fun applySettings() {
         val settings = JoySettings(ax)
         canvas.setDrawEnabled(settings.overlayEnabled)

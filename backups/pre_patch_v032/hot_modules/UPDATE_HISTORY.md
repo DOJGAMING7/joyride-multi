@@ -1,0 +1,76 @@
+# Joyride Hot-Module Update History
+
+Visible proof after **Install → Restart Engine** in Settings ⚙️:
+- Native 2-second Toast: **`JoyEngine v1.3.0 Ready`** (reads live manifest version).
+- Hot-Sync status line shows `Joyride Self-Learning Core v1.3.0 · N files · Engine ready in ...ms`.
+- `core/history.js` (`JoyHistory`) saves the **formatted full release notes for every mini-update** into Settings ⚙️ → Workspace → **Facts** → `hot_update_history`, plus `hot_update_summary`, `hot_engine_version`, `hot_engine_history`, `hot_engine_banner`.
+- `core/tools_registry.js` (`JoyTools`) saves all 9 active engine tools (name, version, `ACTIVE`, description) into Workspace → **Facts** → `installed_tools` (and `installed_tools_json`, `installed_tools_count`) on every Restart Engine.
+- A crisp, pass-through color-coded summary badge (all 10 F1–F10 colors + Green added / Gold fixed / Cyan history markers) flashes on the capture-visible canvas and auto-clears natively in ~480ms.
+
+## v1.3.0 — 2026-12-25 (ZERO-REBUILD HOT ENGINE — FEATURES FIRST)
+**Version:** 1.3.0 · **Current Build Summary:** Features-first v1.3.0 hot engine: 9-tool live registry, 8 Ball Pool shared trajectory lines + F1/F2 dual-thumb auto-pilot, MiniBot difficulty-aware power scaling. Native UI polish and `tools/*.kt` split queued for one consolidated build at the end.
+**Files:** `manifest.json`, `UPDATE_HISTORY.md`, `config/learning.json`, `core/bridge.js`, `core/history.js`, `core/tools_registry.js`, `scripts/pool_aim.js`
+
+**Added Features**
+- `core/tools_registry.js` (`JoyTools`): Live Tool Registry registering `MultiCursorTool`, `DrawLinesTool`, `TouchShieldTool`, `ScriptRunnerTool`, `MemoryPlaybookTool`, `ParallelAgentTool`, `MiniBotRouter`, `ChessCoPilot` and `PoolAimCoPilot` with version, `ACTIVE` status and description into `memory.saveFact("installed_tools", ...)` on every Restart Engine — inspect immediately in Settings ⚙️ → Workspace → Facts.
+- `scripts/pool_aim.js` (`PoolCoPilot`): 8 Ball Pool Dual-Thumb Co-Pilot & Auto-Pilot with shared trajectory lines (cue stick rotation guide, cue ball → ghost ball → pocket path, gold bank/bounce dashed guide, power pullback vector) rendered on `JoyOverlayCanvas` for both player and screen-share stream.
+- Simultaneous 2-cursor F1 + F2 gesture: F1 rotates/aligns the cue stick, F2 spawns directly on the power slider `(500,890)` and pulls back to the calculated shot power; respects `JoyMiniBot` difficulty scaling (`play easy` = gentler power/safer shots, `play pro` = full precision), plus offline `PoolCoPilot.demo()` and `PoolCoPilot.autoPilot()`.
+
+**Bug Fixes**
+- Shot geometry (ghost ball, cut angle, distance, power) computed locally in <10ms with zero cloud latency.
+- Power pullback clamped to the on-screen power slider for every difficulty mode.
+- All active tools immediately discoverable in Workspace → Facts via `installed_tools`.
+
+## v1.2.0 — 2026-12-25 (ZERO-REBUILD HOT ENGINE)
+**Version:** 1.2.0 · **Current Build Summary:** Zero-rebuild v1.2.0 hot engine: <10ms MiniBot router, 10-color visual cursors, Chess-Prediction Co-Pilot and full versioned release notes. Native PiP tap/focus fix queued for next consolidated APK.
+**Files:** `manifest.json`, `UPDATE_HISTORY.md`, `config/learning.json`, `core/bridge.js`, `core/cursors.js`, `core/history.js`, `core/minibot.js`, `scripts/chess_prediction.js`
+
+**Added Features**
+- `core/minibot.js` (`JoyMiniBot`): local millisecond keyword + script router with zero cloud lag — `show lines` / `hide lines` / `clear lines`, `play easy` / `play normal` / `play pro`, `custom move ...` / `try ...`, `start ...` / `switch to ...`; state saved to `minibot_state`.
+- `core/cursors.js`: F1–F10 each render with a unique high-contrast color (F1 Cyan, F2 Lime, F3 Magenta, F4 Gold, F5 Coral Red, F6 Violet, F7 Sky Blue, F8 Mint, F9 Orange, F10 Pink), plus teleport-spawn flash rings, hold/anchor pulses and curved drag trails.
+- `scripts/chess_prediction.js` (`ChessCoPilot`): fast `llm.callTextParallel` text-only sub-agents evaluate best move, backup and opponent threat; draws Green (best), Yellow (backup) and Red (threat) arrows on the shared overlay.
+- Rich Versioned Update History in `core/history.js` + `manifest.json`: every mini-update records Version, Date, Added Features, Bug Fixes and Current Build Summary, saved as full formatted release notes to `memory.saveFact("hot_update_history", ...)`.
+
+**Bug Fixes**
+- Overlay line vectors can now be hidden or cleared instantly without an engine restart.
+- Custom multi-cursor gestures and speed/power/aggression scaling apply immediately instead of waiting for a model round-trip.
+- Task switching cleanly stops the active loop, releases cursors and clears the canvas before launch.
+- Runtime state persisted in memory facts (`minibot_state`, `hot_update_summary`) for in-app inspection.
+
+## v1.1.1 — 2026-12-24 (HOT-FIX)
+**Version:** 1.1.1 · **Current Build Summary:** Unlocked-by-default screen with explicit restart proof; native self-overlay exclusion queued for v0.3.1 APK.
+**Files:** `manifest.json`, `config/learning.json`, `core/bridge.js`, `core/history.js`, `UPDATE_HISTORY.md`
+
+**Added Features**
+- Structured `history` array in `manifest.json` and `JoyHistory` startup version badge.
+- Facts `hot_engine_version` / `hot_engine_history` / `hot_engine_banner` for in-app inspection.
+- Non-blocking startup proof (`JoyEngine v1.1.1 Ready`).
+
+**Bug Fixes**
+- Disabled Auto-TouchShield (`touchShieldDefault: false`, `autoLockOnRun: false`).
+- `core/bridge.js` explicitly calls `overlay.setTouchLock(false)` and `overlay.clear()` on every engine start/restart, resetting both `TouchShield` and the PiP lock button so the screen is never locked unless manually tapped.
+- Fix screen-lock / PiP status-banner overlap during live runs.
+
+## v1.1.0 — 2026-12-24
+**Version:** 1.1.0 · **Current Build Summary:** Self-learning playbook engine active: recall before tasks, verify anchors after taps, reflect on failures.
+**Files:** `manifest.json`, `core/playbook.js`
+
+**Added Features**
+- Self-Learning App & Game Playbook Engine with pre-task recall via `memory.getPlaybook` / `memory.recall` (natively injected into `AgentLoop.system()` before every step).
+- Screen-diff-verified auto-save of `{elementRole, normalizedX, normalizedY, actionType}` anchors via `memory.savePlaybook`.
+- Failure-Reflection Lesson Writer via `llm.callTextParallel` after 2 repeated failures on the same screen state.
+- Starter reflexes: Firefox 1s search (Cursor F1 tap + Cursor F2 paste + Enter), 8 Ball Pool and Chess control zones.
+
+**Bug Fixes**
+- Prevented repeated mistakes by injecting recalled rules, anchors and lessons into `AgentLoop.system()`.
+
+## v1.0.0 — 2026-12-24
+**Version:** 1.0.0 · **Current Build Summary:** Baseline native core with GitHub Link → Install → Restart Engine hot-reload, provider pool, 10-cursor multi-touch and capture-visible overlay.
+**Files:** `manifest.json`, `config/learning.json`, `core/playbook.js`, `core/cursors.js`, `core/parallel.js`, `core/bridge.js`
+
+**Added Features**
+- Initial hot-reloadable QuickJS core bundled with the Consolidated Native Core APK (v0.3.0-build.2).
+- 10-cursor F1–F10 multi-touch helpers, capture-visible canvas overlay helpers, playbook memory helpers, parallel text reasoning and web lookup wrappers.
+
+**Bug Fixes**
+- None (baseline release).

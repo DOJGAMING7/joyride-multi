@@ -59,6 +59,7 @@ class SkydiveForeground : android.app.Service() {
     private var peak = 0
     @Volatile var generation = -1L
         private set
+    private var receiverRegistered = false
     private val locked = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = end("Screen locked")
     }
@@ -91,6 +92,7 @@ class SkydiveForeground : android.app.Service() {
         val off = IntentFilter(Intent.ACTION_SCREEN_OFF)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(locked, off, RECEIVER_NOT_EXPORTED)
         else registerReceiver(locked, off)
+        receiverRegistered = true
         try {
             screen = Compat.screenBounds(ax)
             controls = SkydiveOverlays(ax, timing.getJSONObject("overlay").getLong("announcementMs"))
@@ -140,11 +142,61 @@ class SkydiveForeground : android.app.Service() {
         if (active === this) microphone?.mute(value)
     }
 
-    /** Mid-task instruction from the floating PiP bar or a hot module. */
-    fun steer(text: String) {
-        if (active !== this || text.isBlank()) return
-        peer?.steer(text.take(2000))
-        caption("Steer: " + text.take(100))
+    /** Mid-task instruction from the floating PiP bar, SteerActivity or a hot module.
+     *  Local MiniBot commands execute in <10ms; everything else goes to the AI pool. */
+    fun steer(text: String): String {
+        if (active !== this || text.isBlank()) return "No active AI session."
+        val local = runCatching { localCommand(text) }.getOrNull()
+        val reply = if (local != null) {
+            caption("MiniBot: " + local.take(100))
+            "MiniBot: ${local.take(240)}"
+        } else {
+            peer?.steer(text.take(2000))
+            caption("Steer: " + text.take(100))
+            "Sent to AI: ${text.take(180)}"
+        }
+        main.post { Toast.makeText(this, reply.take(140), Toast.LENGTH_SHORT).show() }
+        return reply
+    }
+
+    /** Native fast-path commands plus QuickJS JoyMiniBot router. Null means cloud fallback. */
+    private fun localCommand(text: String): String? {
+        val low = text.trim().lowercase()
+        if (low == "stop" || low.startsWith("stop ai") || low.startsWith("stop session")) {
+            end()
+            return "AI session stopped."
+        }
+        if (low.contains("engine status") || low.contains("engine probe")) return engineProbe()
+        if (low.contains("list tools") || low.contains("show tools")) return toolsSummary()
+        if (low.contains("draw test") || low.contains("test draw")) return NativeDiagnostics.testDrawLines()
+        if (low.contains("10-finger") || low.contains("test touch") || low.contains("multi-touch test")) {
+            NativeDiagnostics.testTenFinger { result ->
+                main.post { Toast.makeText(this, result.take(140), Toast.LENGTH_SHORT).show() }
+            }
+            return "F1-F10 touch test started — watch the screen."
+        }
+        val quoted = JSONObject.quote(text)
+        val code = "JSON.stringify({reply: (typeof JoyMiniBot !== 'undefined' " +
+            "? JoyMiniBot.handle($quoted) : null)})"
+        val raw = runCatching { HotEngine.evaluate(code, "steer.js") }.getOrNull() ?: return null
+        return runCatching { JSONObject(raw) }.getOrNull()?.optString("reply")
+            ?.takeIf { it.isNotBlank() && it != "null" }
+    }
+
+    fun toolsSummary(): String {
+        val tools = JoySettings(this).getFact("installed_tools")
+        return if (tools.isNotBlank()) tools.take(4000) else "No installed_tools fact yet — Restart Engine."
+    }
+
+    fun engineProbe(): String {
+        val manifest = HotModules.manifest(this)
+        val version = manifest?.optString("version", "?") ?: "none"
+        val settings = JoySettings(this)
+        val axInfo = if (::ax.isInitialized) " · gestures=${ax.canPerformGestures}" else ""
+        val probe = "Engine RUNNING · Hot v$version · ${HotEngine.status} · " +
+            "${controls?.diagnostics() ?: "overlay stopped"}$axInfo · ${settings.hotSyncUrl}"
+        settings.saveFact("last_probe_result", probe)
+        return probe
     }
 
     fun setTouchLock(on: Boolean) {
@@ -155,6 +207,7 @@ class SkydiveForeground : android.app.Service() {
 
     fun restartEngine(): String {
         val result = HotEngine.restart(this)
+        JoySettings(this).saveFact("last_probe_result", result)
         caption("Engine: $result")
         return result
     }
@@ -256,12 +309,20 @@ class SkydiveForeground : android.app.Service() {
                 "overlay_clear" -> done(controls?.canvasLayer()?.let { it.clear(); true } == true)
                 "touch_lock" -> { setTouchLock(p.optBoolean("enabled", true)); done(true) }
                 "multi_touch" -> {
+                    // Do not block on target == null: dispatchGesture can still reach the
+                    // foreground app, and SkydiveGesture now records any cancellation reason.
                     observe()
-                    if (target == null) return done(false)
                     controls?.yieldTouch(60)
-                    gesture!!.multiTouch(p) { ok -> done(ok); controls?.yieldTouch(50) }
+                    gesture?.multiTouch(p) { ok -> done(ok); controls?.yieldTouch(50) }
+                        ?: done(false)
                 }
-                "steer" -> { steer(p.optString("text")); done(true) }
+                "steer" -> {
+                    // Already inside QuickJS: forward to the AI pool without re-entering MiniBot.
+                    val text = p.optString("text").take(2000)
+                    peer?.steer(text)
+                    caption("Steer: " + text.take(100))
+                    done(true)
+                }
                 "task_launch" -> { MainActivity.launchTask(p.optString("text")); done(true) }
                 "hot_reload" -> { Thread { HotEngine.restart(this) }.start(); done(true) }
                 "js_call" -> {
@@ -312,7 +373,10 @@ class SkydiveForeground : android.app.Service() {
         generation = -1
         main.removeCallbacksAndMessages(null)
         gesture?.cancel()
-        unregisterReceiver(locked)
+        if (receiverRegistered) {
+            receiverRegistered = false
+            runCatching { unregisterReceiver(locked) }
+        }
         peer?.close()
         val pillShown = try {
             timedOut && reason != null && controls?.showEndPill(reason) == true

@@ -111,10 +111,15 @@ internal class JoyOverlayCanvas(context: Context) : View(context) {
         invalidate()
     }
 
+    /** Capture size is 540 on the short edge (SkydiveVideo.captureSize); never
+     *  clamp it up to 1000 or normalized 0..1000 coordinates are doubled on X. */
+    private fun scaleW() = captureW.coerceAtLeast(1)
+    private fun scaleH() = captureH.coerceAtLeast(1)
+
     fun line(x1: Float, y1: Float, x2: Float, y2: Float, colorName: String, width: Float = 3f) {
         if (!enabled) return
-        val w = captureW.coerceAtLeast(1000)
-        val h = captureH.coerceAtLeast(1000)
+        val w = scaleW()
+        val h = scaleH()
         shapes.add(Line(x1 * w / 1000f, y1 * h / 1000f, x2 * w / 1000f, y2 * h / 1000f,
             parseColor(colorName), width, SystemClock.uptimeMillis()))
         trim()
@@ -123,8 +128,8 @@ internal class JoyOverlayCanvas(context: Context) : View(context) {
 
     fun circle(x: Float, y: Float, r: Float, colorName: String, fill: Boolean) {
         if (!enabled) return
-        val w = captureW.coerceAtLeast(1000)
-        val h = captureH.coerceAtLeast(1000)
+        val w = scaleW()
+        val h = scaleH()
         shapes.add(Circle(x * w / 1000f, y * h / 1000f, r * w / 1000f,
             parseColor(colorName), fill, SystemClock.uptimeMillis()))
         trim()
@@ -133,8 +138,8 @@ internal class JoyOverlayCanvas(context: Context) : View(context) {
 
     fun ripple(x: Float, y: Float, colorName: String) {
         if (!enabled || !animations) return
-        val w = captureW.coerceAtLeast(1000)
-        val h = captureH.coerceAtLeast(1000)
+        val w = scaleW()
+        val h = scaleH()
         shapes.add(Ripple(x * w / 1000f, y * h / 1000f, parseColor(colorName), SystemClock.uptimeMillis()))
         trim()
         postInvalidateOnAnimation()
@@ -142,12 +147,38 @@ internal class JoyOverlayCanvas(context: Context) : View(context) {
 
     fun finger(id: Int, x: Float, y: Float) {
         if (!enabled) return
-        val w = captureW.coerceAtLeast(1000)
-        val h = captureH.coerceAtLeast(1000)
+        val w = scaleW()
+        val h = scaleH()
         shapes.add(Finger(id.coerceIn(1, 10), x * w / 1000f, y * h / 1000f, SystemClock.uptimeMillis()))
         trim()
         invalidate()
     }
+
+    /** One-tap live draw proof: cyan + magenta crosshair, center circle and ripple. */
+    fun selfTest(): String {
+        if (!enabled) {
+            setDrawEnabled(true)
+        }
+        clear()
+        // Standalone test overlays have no capture size yet; use the viewport so 0..1000
+        // maps once to the visible screen instead of raw pixels.
+        if (captureW <= 0 || captureH <= 0) {
+            val metrics = resources.displayMetrics
+            setCaptureSize(if (width > 0) width else metrics.widthPixels,
+                if (height > 0) height else metrics.heightPixels)
+        }
+        line(180f, 300f, 820f, 300f, "#00e5ff", 6f)
+        line(500f, 200f, 500f, 780f, "#ff00aa", 6f)
+        line(220f, 740f, 780f, 740f, "#76ff03", 5f)
+        circle(500f, 500f, 110f, "#00e5ff", false)
+        circle(500f, 500f, 46f, "#ffd600", false)
+        ripple(500f, 500f, "#ff00aa")
+        return "Canvas test drawn (${shapes.size} shapes, capture ${captureW}x${captureH}, view ${width}x${height})"
+    }
+
+    fun diagnostics(): String =
+        "Canvas ${if (enabled) "ON" else "OFF"} · shapes=${shapes.size} · capture=${captureW}x${captureH}" +
+            " · view=${width}x${height} · attached=$isAttachedToWindow"
 
     fun from(params: JSONObject, width: Int, height: Int) {
         setCaptureSize(width, height)

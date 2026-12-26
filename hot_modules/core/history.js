@@ -5,8 +5,8 @@
 // color-coded summary flashes on the capture-visible canvas (auto-clears natively).
 
 var JoyHistory = (function () {
-  var VERSION = '1.3.0';
-  var BANNER = 'JoyEngine v1.3.0 Ready';
+  var VERSION = '1.3.1';
+  var BANNER = 'JoyEngine v1.3.1 Ready';
 
   var HISTORY = [
     {
@@ -123,6 +123,34 @@ var JoyHistory = (function () {
         'Add scripts/pool_aim.js with shared trajectory lines and F1+F2 dual-thumb co-pilot/auto-pilot',
         'Bump manifest, bridge, learning config and versioned release history to v1.3.0'
       ]
+    },
+    {
+      version: '1.3.1',
+      date: '2026-12-25',
+      addedFeatures: [
+        'Native v0.3.2 Engine screen: Running/Stopped status, active QuickJS version, manifest URL, Restart Engine, Engine Status Probe, Test Draw Lines, Test 10-Finger Touch and Stop AI Session',
+        'Native v0.3.2 Tools screen: reads installed_tools and lists all 9 ACTIVE tools with quick test triggers',
+        'Focusable SteerActivity messenger launched from the PiP bar for reliable keyboard input, MiniBot <10ms commands and AI fallback with immediate inline reply/Toast',
+        'JoyMiniBot local commands: list tools, engine status, draw test, test 10-finger; native agent.engineProbe / agent.touchTest / overlay.drawTest / agent.stopSession bindings'
+      ],
+      bugFixes: [
+        'Fixed JoyOverlayCanvas normalized X coordinate double-scaling (captureW=540 clamped to 1000) that pushed lines, circles, ripples and F1-F10 rings off screen',
+        'Fixed PipBar IME focus: TYPE_ACCESSIBILITY_OVERLAY cannot host a keyboard, so a real Activity now handles typing while overlay FLAG_NOT_FOCUSABLE is cleared/restored',
+        'Fixed 10-finger multi-touch: removed target==null hard block, added canPerformGestures/stroke validation, two staggered 5-finger waves and last_touch_error fact + Toast reporting',
+        'Fixed in-app Stop: removed filterTouchesWhenObscured on Home buttons, added Stop AI Session to the overflow menu and removed the early return when microphone mute state was null'
+      ],
+      currentBuildSummary: 'Native v0.3.2 + hot engine v1.3.1: live overlay draw fix, focusable PiP messenger, verified F1-F10 touch path, separate Engine and Tools screens and reliable in-app Stop.',
+      files: [
+        'manifest.json', 'UPDATE_HISTORY.md',
+        'config/learning.json', 'core/bridge.js', 'core/history.js',
+        'core/minibot.js', 'core/tools_registry.js'
+      ],
+      changes: [
+        'Fix JoyOverlayCanvas 540px capture coordinate double-scaling for live lines/circles/ripples/F1-F10 rings',
+        'Add SteerActivity focusable messenger + PipBar tap/keyboard/send fix',
+        'Add Engine and Tools screens with live draw and staggered 10-finger touch tests',
+        'Fix in-app Stop button and overflow menu; surface last_touch_error fact and Toast'
+      ]
     }
   ];
 
@@ -159,8 +187,8 @@ var JoyHistory = (function () {
   function summary() {
     var e = latest();
     return BANNER + ' | v' + e.version + ' (' + e.date + ') | ' +
-      'Added: 9-tool live registry, 8 Ball Pool dual-thumb co-pilot + auto-pilot, shared trajectory lines | ' +
-      'Fixed: offline <10ms shot geometry, difficulty-scaled power clamping, instant tool discovery in Facts';
+      'Added: Engine & Tools screens, focusable PiP messenger, MiniBot diagnostics commands | ' +
+      'Fixed: overlay X coordinate double-scaling, PiP keyboard focus, 10-finger touch reporting, in-app Stop';
   }
 
   /** Crisp, self-expiring pass-through badge: F1-F10 color spectrum + green/gold markers. */

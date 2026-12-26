@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:id="@+id/engine_body"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:id="@+id/engine_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Engine"
+            android:textColor="#ffe6e6e6"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/engine_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Checking engine…"
+            android:textColor="#ff9fe8ff"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/engine_restart"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="Restart Engine" />
+
+        <Button
+            android:id="@+id/engine_probe"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Engine Status Probe" />
+
+        <Button
+            android:id="@+id/engine_draw_test"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Test Draw Lines" />
+
+        <Button
+            android:id="@+id/engine_touch_test"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Test 10-Finger Touch (F1–F10)" />
+
+        <Button
+            android:id="@+id/engine_stop"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Stop AI Session" />
+
+        <TextView
+            android:id="@+id/engine_hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="Test Draw Lines shows a cyan/magenta crosshair, circle and ripple on screen for 9 seconds. The touch test draws F1–F10 rings and dispatches two staggered waves of 5 taps."
+            android:textColor="#ffa1a1a6"
+            android:textSize="13sp" />
+    </LinearLayout>
+</ScrollView>

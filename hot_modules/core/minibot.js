@@ -109,6 +109,11 @@ var JoyMiniBot = (function () {
     if (t === 'play easy' || t === 'play normal' || t === 'play pro')
       return setMode(t.replace('play ', ''));
     if (t === 'stop' || t === 'halt' || t === 'stop script') return stop();
+    if (t === 'list tools' || t === 'show tools')
+      return typeof JoyTools !== 'undefined' ? JoyTools.list() : 'No installed tool registry';
+    if (t === 'engine status' || t === 'engine probe') return agent.engineProbe();
+    if (t === 'draw test' || t === 'test draw') return overlay.drawTest();
+    if (t === 'test touch' || t === 'test 10-finger' || t === 'multi-touch test') return agent.touchTest();
     if (/^custom move\b|^try\b/.test(t)) return customMove(raw.replace(/^(custom move|try)\s*/i, ''));
 
     var start = /^(start|switch to|launch|run)\s+(.+)$/.exec(raw);
@@ -128,7 +133,7 @@ var JoyMiniBot = (function () {
   function install() { persist(); return stats(); }
 
   return {
-    VERSION: '1.2.0', state: state, handle: handle, route: handle,
+    VERSION: '1.3.1', state: state, handle: handle, route: handle,
     stop: stop, setMode: setMode, stats: stats, install: install
   };
 })();

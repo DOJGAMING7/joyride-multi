@@ -33,6 +33,23 @@ internal class AgentBridge(private val context: Context) {
                 Thread { HotEngine.restart(context) }.start()
                 true
             })
+            function("stopSession", FunctionBinding { args ->
+                main.post { SkydiveForeground.active?.end() }
+                true
+            })
+            function("engineProbe", FunctionBinding { args ->
+                SkydiveForeground.active?.engineProbe()
+                    ?: "Engine ready · Hot v${HotModules.manifest(context)?.optString("version", "?") ?: "none"} · ${HotEngine.status}"
+            })
+            function("touchTest", FunctionBinding { args ->
+                val done = CompletableDeferred<String>()
+                main.post {
+                    inc.`fun`.joyride.skydive.NativeDiagnostics.testTenFinger { result ->
+                        done.complete(result)
+                    }
+                }
+                runBlocking { withTimeoutOrNull(5_000) { done.await() } ?: "Touch test timed out" }
+            })
         }
         engine.define("overlay") {
             function("drawLine", FunctionBinding { args ->
@@ -62,6 +79,9 @@ internal class AgentBridge(private val context: Context) {
             function("setTouchLock", FunctionBinding { args ->
                 settings.touchShield = bool(args, 0, true)
                 dispatch("touch_lock", JSONObject().put("enabled", settings.touchShield))
+            })
+            function("drawTest", FunctionBinding { args ->
+                inc.`fun`.joyride.skydive.NativeDiagnostics.testDrawLines()
             })
         }
         engine.define("memory") {
@@ -103,8 +123,18 @@ internal class AgentBridge(private val context: Context) {
             strokes.put("strokes", array)
         }
         val list = strokes.optJSONArray("strokes") ?: return false
-        if (list.length() > 10) return false
-        return dispatch("multi_touch", strokes)
+        if (list.length() > 10) {
+            settings.saveFact("last_touch_error", "multiTouch rejected: ${list.length()} strokes (max 10)")
+            return false
+        }
+        val ok = dispatch("multi_touch", strokes)
+        if (!ok) {
+            val reason = settings.getFact("last_touch_error")
+            settings.saveFact("last_touch_error",
+                if (reason.isNotBlank()) reason.take(400)
+                else "multiTouch bridge failed: no active accessibility gesture session")
+        }
+        return ok
     }
 
     private fun dispatch(method: String, params: JSONObject): Boolean {

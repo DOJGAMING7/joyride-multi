@@ -1,5 +1,6 @@
 package inc.`fun`.joyride.skydive
 
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -78,6 +79,17 @@ internal class PipBar(
     }
     private val stop = smallButton("Stop") { onStop() }
     private val collapse = smallButton("–") { collapseToPill() }
+    private val message = smallButton("💬") { openMessenger() }
+
+    /** TYPE_ACCESSIBILITY_OVERLAY cannot host an IME window on Android, so a real
+     *  focusable Activity opens the keyboard and sends to MiniBot / AI reliably. */
+    private fun openMessenger(prefill: String = "") {
+        val intent = Intent(ax, SteerActivity::class.java).addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
+        ).putExtra("prefill", prefill)
+        runCatching { ax.startActivity(intent) }
+    }
 
     private val bar = LinearLayout(ax).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -91,6 +103,7 @@ internal class PipBar(
         }
         addView(input, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         addView(send, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        addView(message, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         addView(lock, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         addView(stop, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         addView(collapse, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
@@ -209,11 +222,14 @@ internal class PipBar(
         val bounds = Compat.screenBounds(ax)
         p.width = minOf(bounds.width() - dp(24), dp(360))
         p.height = WRAP_CONTENT
-        // Focusable only while expanded so the steer EditText and keyboard work.
+        // Clear FLAG_NOT_FOCUSABLE while expanded (best-effort for the inline EditText).
         p.flags = (p.flags and FLAG_NOT_FOCUSABLE.inv()) or FLAG_NOT_TOUCH_MODAL
         clampToScreen(p)
         runCatching { wm.updateViewLayout(root, p) }
-        input.requestFocus()
+        input.post { input.requestFocus() }
+        // Accessibility overlays cannot host the IME on Android: the real
+        // Activity gives a guaranteed keyboard and MiniBot/AI send flow.
+        openMessenger()
     }
 
     fun collapseToPill() {

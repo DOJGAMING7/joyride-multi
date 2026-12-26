@@ -79,7 +79,7 @@ var JoyTools = (function () {
   ];
 
   function format() {
-    var lines = ['JOYRIDE INSTALLED TOOLS | v1.3.0 | ' + TOOLS.length + ' ACTIVE'];
+    var lines = ['JOYRIDE INSTALLED TOOLS | v1.3.1 | ' + TOOLS.length + ' ACTIVE'];
     for (var i = 0; i < TOOLS.length; i++) {
       var t = TOOLS[i];
       lines.push('[' + t.status + '] ' + t.name + ' v' + t.version + ' — ' + t.description);
@@ -118,7 +118,7 @@ var JoyTools = (function () {
   }
 
   return {
-    VERSION: '1.3.0',
+    VERSION: '1.3.1',
     TOOLS: TOOLS,
     format: format,
     json: json,

@@ -21,6 +21,8 @@ internal class SettingsView(context: Context, private val llm: LlmSettings, priv
         fun back()
         fun chooseProvider()
         fun changed()
+        fun openEngine()
+        fun openTools()
     }
 
     private val joy = JoySettings(context)
@@ -74,6 +76,19 @@ internal class SettingsView(context: Context, private val llm: LlmSettings, priv
 
         section("GitHub Hot-Sync") {
             addView(hotSync, MATCH_PARENT, WRAP_CONTENT)
+        }
+        section("Engine") {
+            addView(context.label(HotModules.status(context), 13), MATCH_PARENT, WRAP_CONTENT)
+            addView(context.pill("Open Engine · Status & Tests", true) { actions.openEngine() },
+                LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = context.dp(10) })
+        }
+        section("Tools") {
+            val count = joy.getFact("installed_tools_count").ifBlank { "?" }
+            addView(context.label("Installed tools: $count · ${
+                joy.getFact("installed_tools").lineSequence().count { it.startsWith("[") }
+            } ACTIVE", 13), MATCH_PARENT, WRAP_CONTENT)
+            addView(context.pill("Open Tools · Registry & Quick Tests", false) { actions.openTools() },
+                LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = context.dp(10) })
         }
         section("Global Rules / Instructions") {
             addView(rules, MATCH_PARENT, WRAP_CONTENT)

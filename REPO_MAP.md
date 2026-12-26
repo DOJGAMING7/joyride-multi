@@ -76,6 +76,8 @@ Upstream base: `fundotinc/joyride` (MIT, Skydive port). This fork adds the multi
 | QuickJS protocol runtime (Skydive wire) | `kernel/runtime/skydive/{android,commands,peer,session}.mjs`, `timing.json` |
 | Strings / theme / resources | `app/src/main/res/values/{strings,colors,styles,galaxy}.xml`, `app/src/main/res/xml/{accessibility,backup,start_widget}.xml` |
 
+**v0.3.2 additions**: `kernel/service/src/inc/fun/joyride/skydive/SteerActivity.kt` (focusable PiP messenger Activity), `kernel/service/src/inc/fun/joyride/skydive/NativeDiagnostics.kt` (one-tap draw/touch proof), `app/src/main/java/inc/fun/joyride/art/EngineView.kt` and `app/src/main/java/inc/fun/joyride/art/ToolsView.kt` (Engine/Tools screens, layouts `engine_view.xml` / `tools_view.xml`) were added in v0.3.2; `AndroidManifest.xml` declares `SteerActivity`.
+
 ## 5. Provider Pool & Routing (exact behaviour)
 
 `LlmProvider.kt` enum (11 entries): `CHATGPT` (Wire.SKYDIVE), `ANTHROPIC`, `GEMINI`, `OPENROUTER`, `OPENAI`, `GROQ`, `XAI`, `MISTRAL`, `DEEPSEEK`, `CUSTOM` (arbitrary OpenAI-compatible base URL), `ON_PHONE` (LiteRT Gemma).

@@ -1,9 +1,9 @@
 // Joyride hot engine entry point, evaluated on every Install -> Restart Engine.
-// v1.3.0: Live Tool Registry, 8 Ball Pool Dual-Thumb Co-Pilot & Auto-Pilot,
-// MiniBot router, 10-color cursors, Chess-Prediction Co-Pilot and versioned history.
-// Explicit force-unlock + clear on every start.
+// v1.3.1: Live Tool Registry, 8 Ball Pool Dual-Thumb Co-Pilot & Auto-Pilot,
+// MiniBot router, native Engine/Tools diagnostics, focusable PiP messenger and
+// versioned history. Explicit force-unlock + clear on every start.
 var JoyrideCore = {
-  version: '1.3.0',
+  version: '1.3.1',
   cursors: 10,
   touchShieldDefault: false,
   autoLockOnRun: false,
@@ -21,7 +21,12 @@ var JoyrideCore = {
   poolDemo: function () { return JSON.stringify(PoolCoPilot.demo()); },
   /** Full structured release notes for every hot update. */
   releaseNotes: function () { return JoyHistory.allNotes(); },
-  /** Current v1.3.0 summary shown via startup badge and facts. */
+  /** Native Engine status / live draw / 10-finger touch diagnostics. */
+  probe: function () { return agent.engineProbe(); },
+  drawTest: function () { return overlay.drawTest(); },
+  touchTest: function () { return agent.touchTest(); },
+  stopSession: function () { return agent.stopSession(); },
+  /** Current v1.3.1 summary shown via startup badge and facts. */
   summary: function () { return JoyHistory.summary(); }
 };
 

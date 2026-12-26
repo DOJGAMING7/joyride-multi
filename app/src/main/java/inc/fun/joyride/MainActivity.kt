@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
     private val authTab = AuthTabIntent.registerActivityResultLauncher(this) { result ->
         if (result.resultCode == AuthTabIntent.RESULT_CANCELED) cancelCallback?.invoke()
     }
-    private enum class Page { WELCOME, SIGN_IN, PROVIDER, ACCESS, HOME, SETTINGS }
+    private enum class Page { WELCOME, SIGN_IN, PROVIDER, ACCESS, HOME, SETTINGS, ENGINE, TOOLS }
     private val login by lazy { ChatLogin(applicationContext) }
     private val llm by lazy { LlmSettings(applicationContext) }
     private val usesChatGpt get() = llm.provider == LlmProvider.CHATGPT
@@ -149,7 +149,11 @@ class MainActivity : ComponentActivity() {
                 override fun back() = show(Page.HOME)
                 override fun chooseProvider() = this@MainActivity.chooseProvider()
                 override fun changed() = refresh()
+                override fun openEngine() = show(Page.ENGINE)
+                override fun openTools() = show(Page.TOOLS)
             })
+            Page.ENGINE -> EngineView(this, ::goBack)
+            Page.TOOLS -> ToolsView(this, ::goBack)
         }
         pages.addView(screen, MATCH_PARENT, MATCH_PARENT)
         if (intro != null) {
@@ -161,7 +165,8 @@ class MainActivity : ComponentActivity() {
                 .withEndAction { pages.removeView(intro) }.start()
         }
         container.scrollTo(0, 0)
-        back.isEnabled = next == Page.SIGN_IN || next == Page.PROVIDER || next == Page.ACCESS || next == Page.SETTINGS
+        back.isEnabled = next == Page.SIGN_IN || next == Page.PROVIDER || next == Page.ACCESS ||
+            next == Page.SETTINGS || next == Page.ENGINE || next == Page.TOOLS
         refresh()
     }
 
@@ -170,6 +175,7 @@ class MainActivity : ComponentActivity() {
             Page.SIGN_IN -> { unwrapped = true; show(Page.WELCOME) }
             Page.PROVIDER -> show(if (ready && setup.getBoolean("finished", false)) Page.HOME else Page.SIGN_IN)
             Page.SETTINGS -> show(Page.HOME)
+            Page.ENGINE, Page.TOOLS -> show(Page.SETTINGS)
             Page.ACCESS -> {
                 if (accessStep != AccessStep.INTRO && controlsEnabled) return finishSetup()
                 when (accessStep) {
@@ -255,6 +261,8 @@ class MainActivity : ComponentActivity() {
                 val status = if (controlsWait.deadline != 0L) getString(R.string.controls_wait) else message
                 view.show(live, pendingStart, status, if (offerWidget) ::addWidget else null)
             }
+            is EngineView -> view.refresh()
+            is ToolsView -> view.refresh()
         }
     }
 
@@ -509,11 +517,21 @@ class MainActivity : ComponentActivity() {
         val options = PopupMenu(this, anchor, Gravity.END, 0, R.style.InstantPopupMenu)
         val session = SkydiveForeground.active
         if (session != null) {
-            val current = session.muted ?: return
-            options.menu.add(if (current) R.string.unmute_microphone else R.string.mute_microphone).setOnMenuItemClickListener {
-                session.setMicrophoneMuted(!current)
+            val current = session.muted
+            if (current != null) {
+                options.menu.add(if (current) R.string.unmute_microphone else R.string.mute_microphone)
+                    .setOnMenuItemClickListener {
+                        session.setMicrophoneMuted(!current)
+                        true
+                    }
+            }
+            options.menu.add("Stop AI Session").setOnMenuItemClickListener {
+                session.end()
                 true
             }
+            options.menu.add("Engine").setOnMenuItemClickListener { show(Page.ENGINE); true }
+            options.menu.add("Tools").setOnMenuItemClickListener { show(Page.TOOLS); true }
+            options.menu.add("Settings ⚙").setOnMenuItemClickListener { show(Page.SETTINGS); true }
             options.setOnDismissListener { popup = null }
             popup = options
             return options.show()

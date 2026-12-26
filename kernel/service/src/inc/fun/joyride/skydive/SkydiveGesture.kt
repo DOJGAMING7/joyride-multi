@@ -8,6 +8,8 @@ import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.widget.Toast
+import inc.`fun`.joyride.agent.JoySettings
 import org.json.JSONObject
 
 /** A continued stroke keeps one Android pointer down across separate commands. Main thread only. */
@@ -48,9 +50,10 @@ internal class SkydiveGesture(private val ax: SkydiveWindows, private val screen
 
     /** F1-F10: up to 10 simultaneous strokes. Coordinates are 0..1000 normalized grid. */
     fun multiTouch(p: JSONObject, done: (Boolean) -> Unit) {
-        val strokes = p.optJSONArray("strokes") ?: return done(false)
+        val strokes = p.optJSONArray("strokes") ?: return reject("multiTouch: missing strokes array", done)
         val count = minOf(strokes.length(), 10)
-        if (count == 0) return done(false)
+        if (count == 0) return reject("multiTouch: empty strokes array", done)
+        if (!ax.canPerformGestures) return reject("Accessibility canPerformGestures=false (enable gesture access)", done)
         val sx = screen.width() / 1000f
         val sy = screen.height() / 1000f
         val builder = GestureDescription.Builder()
@@ -60,12 +63,15 @@ internal class SkydiveGesture(private val ax: SkydiveWindows, private val screen
             val id = s.optInt("id", i + 1).coerceIn(1, 10)
             val x = s.optDouble("x", 500.0).toFloat() * sx
             val y = s.optDouble("y", 500.0).toFloat() * sy
-            if (!screen.contains(x.toInt(), y.toInt())) continue
+            if (!screen.contains(x.toInt(), y.toInt())) {
+                recordFailure("F$id outside screen bounds ($x,$y)")
+                continue
+            }
             val phase = s.optString("phase", "down")
             if (phase == "up") {
                 val heldStroke = fingers.remove(id)
                 if (heldStroke != null) {
-                    builder.addStroke(heldStroke.continueStroke(at(x, y), 0, 1, false))
+                    runCatching { builder.addStroke(heldStroke.continueStroke(at(x, y), 0, 16, false)) }
                     added++
                 }
                 continue
@@ -76,16 +82,69 @@ internal class SkydiveGesture(private val ax: SkydiveWindows, private val screen
             val duration = s.optLong("duration", 90L).coerceIn(16L, 2_000L)
             val delay = s.optLong("delay", 0L).coerceIn(0L, 300L)
             val hold = s.optBoolean("hold", false)
-            val stroke = StrokeDescription(path, delay, duration, hold)
+            val stroke = runCatching { StrokeDescription(path, delay, duration, hold) }.getOrElse {
+                recordFailure("F$id stroke failed: ${it.message}")
+                continue
+            }
             if (hold) fingers[id] = stroke
             // Zero-travel spawn: a fresh stroke at the target teleports the cursor there.
             if (s.optBoolean("spawn", true)) overlay.canvasLayer().finger(id,
                 s.optDouble("x", 500.0).toFloat(), s.optDouble("y", 500.0).toFloat())
             overlay.point(x, y, true, 120)
-            builder.addStroke(stroke)
+            runCatching { builder.addStroke(stroke) }.onFailure {
+                recordFailure("F$id addStroke failed: ${it.message}")
+                continue
+            }
             added++
         }
-        if (added == 0 && fingers.isEmpty()) return done(false)
+        if (added == 0 && fingers.isEmpty()) return reject("multiTouch: no valid strokes built", done)
+        dispatch(builder.build(), done)
+    }
+
+    private data class FingerPoint(val id: Int, val x: Float, val y: Float)
+
+    /** Safe staggered F1-F10 proof: two waves of 5 short real strokes (devices often
+     *  cap concurrent pointers at 5), with visible labeled rings for all 10 fingers. */
+    fun testTenFinger(onResult: (String) -> Unit) {
+        val points = listOf(
+            FingerPoint(1, 200f, 260f), FingerPoint(2, 350f, 260f), FingerPoint(3, 500f, 260f),
+            FingerPoint(4, 650f, 260f), FingerPoint(5, 800f, 260f),
+            FingerPoint(6, 200f, 680f), FingerPoint(7, 350f, 680f), FingerPoint(8, 500f, 680f),
+            FingerPoint(9, 650f, 680f), FingerPoint(10, 800f, 680f)
+        )
+        for (p in points) {
+            overlay.canvasLayer().finger(p.id, p.x, p.y)
+            overlay.canvasLayer().ripple(p.x, p.y, "#00e5ff")
+        }
+        val sx = screen.width() / 1000f
+        val sy = screen.height() / 1000f
+        if (!ax.canPerformGestures) {
+            val reason = "Test F1-F10 failed: canPerformGestures=false"
+            recordFailure(reason)
+            return onResult(reason)
+        }
+        sendWave(points.take(5), sx, sy, 0L) { first ->
+            main.postDelayed({
+                sendWave(points.drop(5), sx, sy, 220L) { second ->
+                    val ok = first && second
+                    val message = if (ok) "F1-F10 touch test dispatched OK (2 waves x 5 fingers)"
+                    else "F1-F10 touch test failed — see last_touch_error fact"
+                    JoySettings(ax).saveFact("last_touch_test", message)
+                    onResult(message)
+                }
+            }, 260)
+        }
+    }
+
+    private fun sendWave(points: List<FingerPoint>,
+                         sx: Float, sy: Float, delay: Long, done: (Boolean) -> Unit) {
+        val builder = GestureDescription.Builder()
+        for ((id, x, y) in points) {
+            val px = x * sx
+            val py = y * sy
+            val path = at(px, py).apply { lineTo(px + 12f * sx, py + 8f * sy) }
+            builder.addStroke(StrokeDescription(path, delay, 110L, false))
+        }
         dispatch(builder.build(), done)
     }
 
@@ -154,17 +213,34 @@ internal class SkydiveGesture(private val ax: SkydiveWindows, private val screen
         }
     }
 
+    private fun reject(reason: String, done: (Boolean) -> Unit) {
+        recordFailure(reason)
+        done(false)
+    }
+
+    private fun recordFailure(reason: String) {
+        Log.w("Joyride", "Touch error: $reason")
+        JoySettings(ax).saveFact("last_touch_error", reason.take(400))
+        Toast.makeText(ax, "Joy touch: $reason", Toast.LENGTH_SHORT).show()
+    }
+
     private fun dispatch(gestureDescription: GestureDescription, done: (Boolean) -> Unit) {
         val callback = object : AccessibilityService.GestureResultCallback() {
             override fun onCompleted(description: GestureDescription) = done(true)
-            override fun onCancelled(description: GestureDescription) = done(false)
+            override fun onCancelled(description: GestureDescription) {
+                recordFailure("Gesture cancelled (${description.strokeCount} strokes) — target window may reject multi-touch")
+                done(false)
+            }
         }
         val accepted = try { ax.dispatchGesture(gestureDescription, callback, main) }
         catch (e: RuntimeException) {
-            Log.w("Joyride", "Multi-touch dispatch failed", e)
+            recordFailure("dispatchGesture exception: ${e.message ?: e.javaClass.simpleName}")
             false
         }
-        if (!accepted) done(false)
+        if (!accepted) {
+            recordFailure("dispatchGesture rejected (${gestureDescription.strokeCount} strokes, canPerformGestures=${ax.canPerformGestures})")
+            done(false)
+        }
     }
 
     private fun releaseFingers() {
@@ -186,13 +262,19 @@ internal class SkydiveGesture(private val ax: SkydiveWindows, private val screen
         val gesture = GestureDescription.Builder().addStroke(stroke).build()
         val callback = object : AccessibilityService.GestureResultCallback() {
             override fun onCompleted(description: GestureDescription) = done(true)
-            override fun onCancelled(description: GestureDescription) = done(false)
+            override fun onCancelled(description: GestureDescription) {
+                recordFailure("Single touch cancelled — target window rejected gesture")
+                done(false)
+            }
         }
         val accepted = try { ax.dispatchGesture(gesture, callback, main) }
         catch (e: RuntimeException) {
-            Log.w("Joyride", "Touch dispatch failed", e)
+            recordFailure("Touch dispatch exception: ${e.message ?: e.javaClass.simpleName}")
             false
         }
-        if (!accepted) done(false)
+        if (!accepted) {
+            recordFailure("Touch dispatch rejected (canPerformGestures=${ax.canPerformGestures})")
+            done(false)
+        }
     }
 }

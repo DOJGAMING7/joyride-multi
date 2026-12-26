@@ -1,0 +1,213 @@
+// JoyHistory: rich versioned hot-update history + startup visual proof.
+// Every mini-update records Version, Date, Added Features, Bug Fixes and
+// Current Build Summary. On Restart Engine the full formatted release notes are
+// saved into memory.saveFact("hot_update_history", ...) and a crisp, pass-through
+// color-coded summary flashes on the capture-visible canvas (auto-clears natively).
+
+var JoyHistory = (function () {
+  var VERSION = '1.3.0';
+  var BANNER = 'JoyEngine v1.3.0 Ready';
+
+  var HISTORY = [
+    {
+      version: '1.0.0',
+      date: '2026-12-24',
+      addedFeatures: [
+        'Initial hot-reloadable QuickJS core bundled with the Consolidated Native Core APK (v0.3.0-build.2)',
+        '10-cursor F1-F10 multi-touch helpers and capture-visible canvas overlay helpers',
+        'Playbook memory helpers, parallel text reasoning and web lookup wrappers'
+      ],
+      bugFixes: [
+        'None (baseline release)'
+      ],
+      currentBuildSummary: 'Baseline native core with GitHub Link -> Install -> Restart Engine hot-reload, provider pool, 10-cursor multi-touch and capture-visible overlay.',
+      files: ['manifest.json', 'config/learning.json', 'core/playbook.js', 'core/cursors.js', 'core/parallel.js', 'core/bridge.js'],
+      changes: [
+        'Initial hot-reloadable QuickJS core with 10-cursor F1-F10 multi-touch helpers',
+        'Capture-visible canvas overlay helpers (lines, circles, ripples, touch lock)',
+        'Playbook memory helpers, parallel text reasoning and web lookup wrappers'
+      ]
+    },
+    {
+      version: '1.1.0',
+      date: '2026-12-24',
+      addedFeatures: [
+        'Self-Learning App & Game Playbook Engine with pre-task recall',
+        'Screen-diff-verified auto-save of learned anchors via memory.savePlaybook',
+        'Failure-reflection lesson writer via llm.callTextParallel after 2 repeated failures',
+        'Starter reflexes for Firefox, 8 Ball Pool and Chess control zones'
+      ],
+      bugFixes: [
+        'Prevented repeated mistakes by injecting recalled rules, anchors and lessons into AgentLoop.system()'
+      ],
+      currentBuildSummary: 'Self-learning playbook engine active: recall before tasks, verify anchors after taps, reflect on failures.',
+      files: ['manifest.json', 'core/playbook.js'],
+      changes: [
+        'Self-Learning App & Game Playbook Engine with pre-task recall',
+        'Screen-diff-verified auto-save of learned anchors via memory.savePlaybook',
+        'Failure-reflection lesson writer via llm.callTextParallel after 2 repeated failures',
+        'Starter reflexes: Firefox 1s search (F1 tap + F2 paste + Enter), 8 Ball Pool and Chess control zones'
+      ]
+    },
+    {
+      version: '1.1.1',
+      date: '2026-12-24',
+      addedFeatures: [
+        'Structured history array in manifest.json and JoyHistory startup version badge',
+        'Facts hot_engine_version / hot_engine_history / hot_engine_banner for in-app inspection',
+        'Non-blocking startup proof (JoyEngine v1.1.1 Ready)'
+      ],
+      bugFixes: [
+        'DISABLE Auto-TouchShield: touchShieldDefault=false and autoLockOnRun=false',
+        'Force overlay.setTouchLock(false) + overlay.clear() on every engine start/restart',
+        'Fix screen-lock / PiP status-banner overlap during live runs'
+      ],
+      currentBuildSummary: 'Unlocked-by-default screen with explicit restart proof; native self-overlay exclusion queued for v0.3.1 APK.',
+      files: ['manifest.json', 'config/learning.json', 'core/bridge.js', 'core/history.js', 'UPDATE_HISTORY.md'],
+      changes: [
+        'DISABLE Auto-TouchShield: touchShieldDefault=false and autoLockOnRun=false',
+        'Force overlay.setTouchLock(false) + overlay.clear() on every engine start/restart',
+        'Fix screen-lock / PiP status-banner overlap during live runs',
+        'Add v1.1.1 versioned history and non-blocking startup version badge (JoyEngine v1.1.1 Ready)'
+      ]
+    },
+    {
+      version: '1.2.0',
+      date: '2026-12-25',
+      addedFeatures: [
+        'JoyMiniBot local keyword + script router (<10ms, zero cloud lag): show/hide/clear lines, play easy/normal/pro, custom move / try, start / switch to',
+        '10-Cursor Distinct Colors (F1 Cyan, F2 Lime, F3 Magenta, F4 Gold, F5 Coral Red, F6 Violet, F7 Sky Blue, F8 Mint, F9 Orange, F10 Pink), teleport-spawn flash rings, hold/anchor pulses and curved drag trails',
+        'CHESS-PREDICTION Co-Pilot using llm.callTextParallel text-only sub-agents, drawing Green (best), Yellow (backup) and Red (opponent threat) arrows',
+        'Rich Versioned Update History: Version, Date, Added Features, Bug Fixes and Current Build Summary saved to memory.saveFact("hot_update_history", ...)'
+      ],
+      bugFixes: [
+        'Overlay line vectors can now be hidden or cleared instantly without restarting the engine',
+        'Custom multi-cursor gestures and mode scaling apply immediately instead of waiting for a model round-trip',
+        'Task switching now stops the active loop and clears canvas/cursors before launch',
+        'Runtime state persisted in memory facts (minibot_state, hot_update_summary) for in-app inspection'
+      ],
+      currentBuildSummary: 'Zero-rebuild v1.2.0 hot engine: <10ms MiniBot router, 10-color visual cursors, Chess-Prediction Co-Pilot and full versioned release notes. Native PiP tap/focus fix queued for next consolidated APK.',
+      files: [
+        'manifest.json', 'UPDATE_HISTORY.md',
+        'config/learning.json', 'core/bridge.js', 'core/history.js',
+        'core/cursors.js', 'core/minibot.js', 'scripts/chess_prediction.js'
+      ],
+      changes: [
+        'Add JoyMiniBot (<10ms local command + gesture router)',
+        'Upgrade 10 cursors with distinct high-contrast colors, spawn rings, hold pulses and curved trails',
+        'Add CHESS-PREDICTION Co-Pilot with parallel text sub-agents and Green/Yellow/Red arrows',
+        'Upgrade JoyHistory to full structured release notes and startup summary'
+      ]
+    },
+    {
+      version: '1.3.0',
+      date: '2026-12-25',
+      addedFeatures: [
+        'Live Tool Registry (core/tools_registry.js): registers MultiCursorTool, DrawLinesTool, TouchShieldTool, ScriptRunnerTool, MemoryPlaybookTool, ParallelAgentTool, MiniBotRouter, ChessCoPilot and PoolAimCoPilot with version, ACTIVE status and description into memory.saveFact("installed_tools", ...) on every Restart Engine',
+        '8 Ball Pool Dual-Thumb Co-Pilot & Auto-Pilot (scripts/pool_aim.js): shared cue -> ghost ball -> pocket trajectory and bank/bounce guide lines on JoyOverlayCanvas plus simultaneous F1 cue-aim + F2 power-slider pullback',
+        'PoolCoPilot respects JoyMiniBot difficulty scaling (play easy = gentler/safer power and gentler cuts, play pro = full precision power) and provides offline PoolCoPilot.demo()'
+      ],
+      bugFixes: [
+        'Shot geometry is computed locally in <10ms with ghost-ball cut angle and distance, avoiding cloud latency for pool aiming',
+        'Power pullback is clamped to the on-screen power slider range for easy/normal/pro modes',
+        'All active tools are now discoverable immediately in Workspace -> Facts via installed_tools'
+      ],
+      currentBuildSummary: 'Features-first v1.3.0 hot engine: 9-tool live registry, 8 Ball Pool shared trajectory lines + F1/F2 dual-thumb auto-pilot, MiniBot difficulty-aware power scaling. Native UI polish and tools/*.kt split queued for one consolidated build at the end.',
+      files: [
+        'manifest.json', 'UPDATE_HISTORY.md',
+        'config/learning.json', 'core/bridge.js', 'core/history.js',
+        'core/tools_registry.js', 'scripts/pool_aim.js'
+      ],
+      changes: [
+        'Add core/tools_registry.js with installed_tools fact on Restart Engine',
+        'Add scripts/pool_aim.js with shared trajectory lines and F1+F2 dual-thumb co-pilot/auto-pilot',
+        'Bump manifest, bridge, learning config and versioned release history to v1.3.0'
+      ]
+    }
+  ];
+
+  function latest() { return HISTORY[HISTORY.length - 1]; }
+
+  function notes(entry) {
+    if (!entry) return '';
+    var out = [
+      'JOYRIDE HOT UPDATE | v' + entry.version + ' | ' + entry.date,
+      'CURRENT BUILD SUMMARY: ' + entry.currentBuildSummary,
+      'ADDED FEATURES:',
+      formatBullets(entry.addedFeatures),
+      'BUG FIXES:',
+      formatBullets(entry.bugFixes),
+      'FILES: ' + (entry.files || []).join(', ')
+    ];
+    return out.join('\n');
+  }
+
+  function formatBullets(list) {
+    var rows = list || [];
+    if (!rows.length) return ' - (none)';
+    var out = [];
+    for (var i = 0; i < rows.length; i++) out.push(' - ' + rows[i]);
+    return out.join('\n');
+  }
+
+  function allNotes() {
+    var parts = ['JOYRIDE HOT-MODULE FULL RELEASE HISTORY'];
+    for (var i = 0; i < HISTORY.length; i++) parts.push(notes(HISTORY[i]));
+    return parts.join('\n\n');
+  }
+
+  function summary() {
+    var e = latest();
+    return BANNER + ' | v' + e.version + ' (' + e.date + ') | ' +
+      'Added: 9-tool live registry, 8 Ball Pool dual-thumb co-pilot + auto-pilot, shared trajectory lines | ' +
+      'Fixed: offline <10ms shot geometry, difficulty-scaled power clamping, instant tool discovery in Facts';
+  }
+
+  /** Crisp, self-expiring pass-through badge: F1-F10 color spectrum + green/gold markers. */
+  function flash() {
+    try {
+      overlay.clear();
+      overlay.setTouchLock(false);
+      overlay.setThinking(false);
+      var colors = ['#00e5ff', '#76ff03', '#ff00aa', '#ffd600', '#ff5252',
+                    '#b388ff', '#40c4ff', '#00e676', '#ff9100', '#ff80ab'];
+      for (var i = 0; i < colors.length; i++) {
+        overlay.animateRipple(150 + i * 78, 940, colors[i]);
+      }
+      // Green = added features, Gold = bug fixes, Cyan = history saved.
+      overlay.animateRipple(370, 890, '#34c759');
+      overlay.animateRipple(500, 890, '#ffd600');
+      overlay.animateRipple(630, 890, '#00e5ff');
+      return BANNER;
+    } catch (e) { return BANNER; }
+  }
+
+  function banner() { return BANNER; }
+
+  function install() {
+    var full = allNotes();
+    try { memory.saveFact('hot_update_history', full); } catch (e) {}
+    try { memory.saveFact('hot_update_summary', summary()); } catch (e) {}
+    try { memory.saveFact('hot_engine_version', summary()); } catch (e) {}
+    try { memory.saveFact('hot_engine_history', JSON.stringify(HISTORY)); } catch (e) {}
+    try { memory.saveFact('hot_engine_banner', BANNER); } catch (e) {}
+    return flash();
+  }
+
+  return {
+    VERSION: VERSION,
+    BANNER: BANNER,
+    HISTORY: HISTORY,
+    latest: latest,
+    notes: notes,
+    allNotes: allNotes,
+    summary: summary,
+    banner: banner,
+    flash: flash,
+    clear: function () { try { overlay.clear(); } catch (e) {} return true; },
+    install: install
+  };
+})();
+
+// Automatic startup proof on every Restart Engine.
+JoyHistory.install();

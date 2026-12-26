@@ -9,7 +9,6 @@ on:
       - 'REPO_MAP.md'
       - 'BUILD_REPORT.md'
       - 'backups/**'
-  workflow_dispatch:
 
 permissions:
   contents: write # Publishes the APK as a release.
@@ -80,8 +79,8 @@ jobs:
           else
             note="Signed with a temporary debug key. Uninstall the previous build before installing this one."
           fi
-          gh release create "v$VERSION-build.$GITHUB_RUN_NUMBER" dist/* --target "$GITHUB_SHA" --latest \
-            --title "Joyride Multi $VERSION (build $GITHUB_RUN_NUMBER)" \
+          gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --latest \
+            --title "Joyride Multi $VERSION" \
             --notes "Android 8.0 or later. $note"
 
   # Reports problems without holding back an APK that already compiles.
