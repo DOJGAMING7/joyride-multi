@@ -164,6 +164,7 @@ internal object HotModules {
 internal object HotEngine {
     private val lock = Any()
     private val ref = AtomicReference<Engine?>(null)
+    @Volatile private var appContext: Context? = null
     @Volatile var status: String = "Not started"
         private set
     @Volatile var loadErrors: List<String> = emptyList()
@@ -173,6 +174,7 @@ internal object HotEngine {
                          val executor: java.util.concurrent.ExecutorService)
 
     fun restart(context: Context): String = synchronized(lock) {
+        appContext = context.applicationContext
         closeLocked()
         val executor = Executors.newSingleThreadExecutor { Thread(it, "Joyride-hot-engine") }
         val worker: ExecutorCoroutineDispatcher = executor.asCoroutineDispatcher()
@@ -210,15 +212,33 @@ internal object HotEngine {
         status
     }
 
-    fun evaluate(code: String, filename: String = "call.js"): String = synchronized(lock) {
+    /**
+     * Run inline when already on main: AgentBridge.dispatch() and NativeDiagnostics.onMain()
+     * both execute inline on main, so no main.post + wait deadlock can occur. All native
+     * UI callers still evaluate on background threads to keep main responsive.
+     */
+    fun evaluate(code: String, filename: String = "call.js"): String = evaluateInner(code, filename)
+
+    private fun evaluateInner(code: String, filename: String): String = synchronized(lock) {
         val engine = ref.get() ?: return@synchronized "Engine not started"
         try {
             kotlinx.coroutines.runBlocking(engine.worker) {
                 engine.js.evaluate<String>(code, filename) ?: "undefined"
             }
         } catch (e: Exception) {
-            "JS error: ${e.message ?: e.javaClass.simpleName}"
+            val message = "JS error: ${e.message ?: e.javaClass.simpleName}"
+            appContext?.let { ctx ->
+                runCatching {
+                    JoySettings(ctx).saveFact("last_js_eval_error", "$filename: ${message.take(380)}")
+                }
+            }
+            message
         }
+    }
+
+    /** Bounded ANR / JS failure fact for Engine diagnostics. */
+    fun saveEvalError(detail: String) {
+        appContext?.let { runCatching { JoySettings(it).saveFact("last_js_eval_error", detail.take(480)) } }
     }
 
     fun close() = synchronized(lock) { closeLocked() }

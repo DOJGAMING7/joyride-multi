@@ -563,6 +563,14 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
         if (tap != null) setOnClickListener { tap() }
     }
 
+    /** Inline MiniBot reply from a typed Home command (no AI session launched). */
+    fun showReply(reply: String) {
+        status.setTextColor(0xff34c759.toInt())
+        status.minimumHeight = 0
+        status.text = reply.take(240)
+        status.visibility = VISIBLE
+    }
+
     /** Name the AI in use. Typed tasks need an API provider. */
     fun showProvider(name: String, canType: Boolean, live: Boolean) {
         powered.text = context.getString(R.string.powered_by, name)

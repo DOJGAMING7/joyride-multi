@@ -7,7 +7,11 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.os.SystemClock
 import android.view.View
+import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Transparent, pass-through Canvas layer inside SkydiveOverlays.
@@ -46,6 +50,27 @@ internal class JoyOverlayCanvas(context: Context) : View(context) {
             paint.strokeWidth = 3f
             paint.alpha = 255
             canvas.drawCircle(x, y, r, paint)
+        }
+    }
+
+    /** Batch arrow with head; coordinates are norm 0..1000 mapped to the capture size. */
+    private class Arrow(val x1: Float, val y1: Float, val x2: Float, val y2: Float,
+                        val color: Int, val width: Float, born: Long, ttl: Long) : Shape(born, ttl) {
+        override fun draw(canvas: Canvas, paint: Paint, now: Long) {
+            paint.color = color
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = width
+            paint.alpha = 255
+            canvas.drawLine(x1, y1, x2, y2, paint)
+            val angle = atan2((y2 - y1).toDouble(), (x2 - x1).toDouble())
+            val head = 24f
+            for (offset in listOf(-0.48, 0.48)) {
+                canvas.drawLine(x2, y2,
+                    (x2 - head * cos(angle + offset)).toFloat(),
+                    (y2 - head * sin(angle + offset)).toFloat(), paint)
+            }
+            paint.style = Paint.Style.FILL
+            canvas.drawCircle(x2, y2, width * 0.9f, paint)
         }
     }
 
@@ -180,22 +205,69 @@ internal class JoyOverlayCanvas(context: Context) : View(context) {
         "Canvas ${if (enabled) "ON" else "OFF"} · shapes=${shapes.size} · capture=${captureW}x${captureH}" +
             " · view=${width}x${height} · attached=$isAttachedToWindow"
 
-    fun from(params: JSONObject, width: Int, height: Int) {
+    /** Batch draw up to 10 arrows in one invalidate; only returns true if enabled and drawn. */
+    fun fromArrows(arrows: JSONArray?, width: Int, height: Int): Boolean {
+        if (!enabled || arrows == null || arrows.length() == 0) return false
         setCaptureSize(width, height)
-        when {
-            params.optBoolean("clear") -> clear()
-            params.has("x1") -> line(params.optDouble("x1", 0.0).toFloat(), params.optDouble("y1", 0.0).toFloat(),
-                params.optDouble("x2", 0.0).toFloat(), params.optDouble("y2", 0.0).toFloat(),
-                params.optString("color", "#00c8ff"), params.optDouble("width", 3.0).toFloat())
-            params.has("r") -> circle(params.optDouble("x", 500.0).toFloat(), params.optDouble("y", 500.0).toFloat(),
-                params.optDouble("r", 20.0).toFloat(), params.optString("color", "#00c8ff"),
-                params.optBoolean("fill", false))
-            params.has("x") && params.has("ripple") -> ripple(params.optDouble("x", 500.0).toFloat(),
-                params.optDouble("y", 500.0).toFloat(), params.optString("color", "#00c8ff"))
-            params.has("id") -> finger(params.optInt("id", 1), params.optDouble("x", 500.0).toFloat(),
-                params.optDouble("y", 500.0).toFloat())
-            params.has("enabled") -> setThinking(params.optBoolean("enabled", true))
-            params.has("thinking") -> setThinking(params.optBoolean("thinking", true))
+        val w = scaleW()
+        val h = scaleH()
+        val count = minOf(arrows.length(), 10)
+        var drawn = 0
+        for (i in 0 until count) {
+            val a = arrows.optJSONObject(i) ?: continue
+            val x1 = a.optDouble("from_x", a.optDouble("x1", 0.0)).toFloat()
+            val y1 = a.optDouble("from_y", a.optDouble("y1", 0.0)).toFloat()
+            val x2 = a.optDouble("to_x", a.optDouble("x2", 0.0)).toFloat()
+            val y2 = a.optDouble("to_y", a.optDouble("y2", 0.0)).toFloat()
+            val color = parseColor(a.optString("color", "#00e5ff"))
+            val stroke = a.optDouble("width", 7.0).toFloat().coerceIn(1f, 16f)
+            val ttl = a.optLong("ttl_ms", 4_000L).coerceIn(500L, 15_000L)
+            shapes.add(Arrow(x1 * w / 1000f, y1 * h / 1000f, x2 * w / 1000f, y2 * h / 1000f,
+                color, stroke, SystemClock.uptimeMillis(), ttl))
+            drawn++
+        }
+        if (drawn == 0) return false
+        trim()
+        invalidate()
+        return true
+    }
+
+    /** Returns true only when a real paint/clear happened (native draw truthfulness). */
+    fun from(params: JSONObject, width: Int, height: Int): Boolean {
+        setCaptureSize(width, height)
+        return when {
+            params.optBoolean("clear") -> { clear(); true }
+            params.has("x1") -> {
+                if (!enabled) return@when false
+                line(params.optDouble("x1", 0.0).toFloat(), params.optDouble("y1", 0.0).toFloat(),
+                    params.optDouble("x2", 0.0).toFloat(), params.optDouble("y2", 0.0).toFloat(),
+                    params.optString("color", "#00c8ff"), params.optDouble("width", 3.0).toFloat())
+                true
+            }
+            params.has("r") -> {
+                if (!enabled) return@when false
+                circle(params.optDouble("x", 500.0).toFloat(), params.optDouble("y", 500.0).toFloat(),
+                    params.optDouble("r", 20.0).toFloat(), params.optString("color", "#00c8ff"),
+                    params.optBoolean("fill", false))
+                true
+            }
+            params.has("x") && params.has("ripple") -> {
+                if (!enabled || !animations) return@when false
+                ripple(params.optDouble("x", 500.0).toFloat(),
+                    params.optDouble("y", 500.0).toFloat(), params.optString("color", "#00c8ff"))
+                true
+            }
+            params.has("id") -> {
+                if (!enabled) return@when false
+                finger(params.optInt("id", 1), params.optDouble("x", 500.0).toFloat(),
+                    params.optDouble("y", 500.0).toFloat())
+                true
+            }
+            params.has("enabled") || params.has("thinking") -> {
+                setThinking(params.optBoolean("enabled", params.optBoolean("thinking", true)))
+                true
+            }
+            else -> false
         }
     }
 

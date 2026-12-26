@@ -12,28 +12,67 @@ import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.*
 import android.view.inputmethod.EditorInfo
+import android.widget.Toast
 import androidx.annotation.RequiresApi
 import inc.`fun`.joyride.MainActivity
 import inc.`fun`.joyride.StartWidget
+import inc.`fun`.joyride.agent.JoySettings
+import inc.`fun`.joyride.agent.MiniBotBridge
 
 class SkydiveWindows : AccessibilityService() {
     companion object {
         var instance: SkydiveWindows? = null
             private set
     }
+    private var idlePip: PipBar? = null
+
     override fun onServiceConnected() {
         instance = this
         // Restore Joy if Android killed the previous process before the session could end.
         StartWidget.refresh(this)
         MainActivity.update()
+        refreshIdlePip()
     }
     override fun onUnbind(intent: Intent): Boolean {
         dismissEndAlert()
+        closeIdlePip()
         binding = null
         instance = null
         SkydiveForeground.active?.end()
         MainActivity.update()
         return super.onUnbind(intent)
+    }
+
+    /** Idle PiP: MiniBot commands work even with no AI session running. */
+    internal fun refreshIdlePip() {
+        val settings = JoySettings(this)
+        if (SkydiveForeground.active != null || !settings.pipEnabled) {
+            closeIdlePip()
+            return
+        }
+        if (idlePip != null) {
+            idlePip?.refresh()
+            return
+        }
+        idlePip = PipBar(this,
+            onSteer = { text ->
+                MiniBotBridge.localReplyAsync(text) { reply ->
+                    Toast.makeText(this,
+                        (reply ?: "No AI session. Start Share for cloud tasks.").take(140),
+                        Toast.LENGTH_SHORT).show()
+                }
+            },
+            onLock = { on ->
+                settings.touchShield = on
+                settings.saveFact("touch_shield_state", if (on) "ON" else "OFF")
+            },
+            onStop = { closeIdlePip() }
+        ).apply { show() }
+    }
+
+    internal fun closeIdlePip() {
+        idlePip?.close()
+        idlePip = null
     }
     override fun onInterrupt() { SkydiveForeground.active?.end() }
     override fun onAccessibilityEvent(event: AccessibilityEvent) {

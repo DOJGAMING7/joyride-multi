@@ -107,8 +107,10 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
             pip = null
             shield?.close()
             shield = null
+            ax.refreshIdlePip()
             return
         }
+        ax.closeIdlePip()
         setTouchLock(false)
         if (settings.pipEnabled && pip == null)
             startPip({ SkydiveForeground.active?.steer(it) }, { setTouchLock(it) }) { SkydiveForeground.active?.end() }
@@ -118,6 +120,7 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
     fun setTouchLock(on: Boolean) {
         val s = shield ?: TouchShield(ax).also { shield = it }
         s.setEnabled(on)
+        JoySettings(ax).saveFact("touch_shield_state", if (on) "ON" else "OFF")
         pip?.setLocked(on)
     }
 

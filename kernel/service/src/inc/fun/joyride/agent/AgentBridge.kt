@@ -3,11 +3,14 @@ package inc.`fun`.joyride.agent
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.widget.Toast
 import com.dokar.quickjs.QuickJs
 import com.dokar.quickjs.binding.AsyncFunctionBinding
 import com.dokar.quickjs.binding.FunctionBinding
 import com.dokar.quickjs.binding.define
+import inc.`fun`.joyride.skydive.NativeDiagnostics
 import inc.`fun`.joyride.skydive.SkydiveForeground
+import inc.`fun`.joyride.skydive.SkydiveWindows
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -41,14 +44,21 @@ internal class AgentBridge(private val context: Context) {
                 SkydiveForeground.active?.engineProbe()
                     ?: "Engine ready · Hot v${HotModules.manifest(context)?.optString("version", "?") ?: "none"} · ${HotEngine.status}"
             })
+            function("currentPackage", FunctionBinding { args ->
+                SkydiveForeground.active?.currentPackage() ?: SkydiveWindows.instance?.target()?.app.orEmpty()
+            })
             function("touchTest", FunctionBinding { args ->
-                val done = CompletableDeferred<String>()
-                main.post {
-                    inc.`fun`.joyride.skydive.NativeDiagnostics.testTenFinger { result ->
-                        done.complete(result)
+                // Never run a main-post + wait loop on the main thread (ANR guard).
+                if (Looper.myLooper() == Looper.getMainLooper()) {
+                    main.post { NativeDiagnostics.testTenFinger { } }
+                    "Touch test started on main thread — watch the screen."
+                } else {
+                    val done = CompletableDeferred<String>()
+                    main.post {
+                        NativeDiagnostics.testTenFinger { result -> done.complete(result) }
                     }
+                    runBlocking { withTimeoutOrNull(5_000) { done.await() } ?: "Touch test timed out" }
                 }
-                runBlocking { withTimeoutOrNull(5_000) { done.await() } ?: "Touch test timed out" }
             })
         }
         engine.define("overlay") {
@@ -81,7 +91,29 @@ internal class AgentBridge(private val context: Context) {
                 dispatch("touch_lock", JSONObject().put("enabled", settings.touchShield))
             })
             function("drawTest", FunctionBinding { args ->
-                inc.`fun`.joyride.skydive.NativeDiagnostics.testDrawLines()
+                NativeDiagnostics.testDrawLines()
+            })
+            /** Batch arrow paint in ONE main-thread post; returns false if no overlay attached. */
+            function("drawArrows", FunctionBinding { args ->
+                val raw = str(args, 0)
+                val array = runCatching { JSONArray(raw) }.getOrNull()
+                if (array == null || array.length() == 0) false
+                else dispatch("overlay_arrows", JSONObject().put("arrows", array))
+            })
+            /** Non-blocking caption + Toast; safe from any thread including main. */
+            function("notify", FunctionBinding { args ->
+                val text = str(args, 0).take(240)
+                if (text.isEmpty()) return@FunctionBinding false
+                main.post {
+                    val session = SkydiveForeground.active
+                    if (session != null) session.caption(text)
+                    else Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+                }
+                true
+            })
+            function("status", FunctionBinding { args ->
+                SkydiveForeground.active?.overlayStatus()
+                    ?: NativeDiagnostics.overlayStatus()
             })
         }
         engine.define("memory") {
@@ -140,11 +172,24 @@ internal class AgentBridge(private val context: Context) {
     private fun dispatch(method: String, params: JSONObject): Boolean {
         val session = SkydiveForeground.active ?: return false
         val done = CompletableDeferred<Boolean>()
-        main.post {
+        val call = {
             try { session.dispatch(method, params) { done.complete(it) } }
             catch (_: Exception) { done.complete(false) }
         }
-        return runBlocking { withTimeoutOrNull(4_000) { done.await() } ?: false }
+        // If QuickJS was invoked from main, posting to main and awaiting would deadlock
+        // for 4s per call. Execute inline for synchronous handlers instead.
+        val onMain = Looper.myLooper() == Looper.getMainLooper()
+        if (onMain) {
+            call()
+            val inline = if (done.isCompleted) runCatching { done.getCompleted() }.getOrDefault(false) else false
+            if (!inline && method.startsWith("overlay_"))
+                HotEngine.saveEvalError("AgentBridge.dispatch($method) no attached overlay on main thread")
+            return inline
+        }
+        main.post(call)
+        val ok = runBlocking { withTimeoutOrNull(4_000) { done.await() } ?: false }
+        if (!ok) HotEngine.saveEvalError("AgentBridge.dispatch($method) timed out (4s, main queue blocked)")
+        return ok
     }
 
     private fun str(args: Array<Any?>, i: Int, def: String = "") = args.getOrNull(i)?.toString() ?: def

@@ -74,6 +74,7 @@ class SkydiveForeground : android.app.Service() {
         val plan = LlmSettings(this).plan()
         ax = access
         ax.dismissEndAlert()
+        ax.closeIdlePip()
         val manager = getSystemService(NotificationManager::class.java)!!
         manager.createNotificationChannel(NotificationChannel("session", getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW))
         val stop = PendingIntent.getService(this, 0, Intent(this, javaClass).setAction("stop"), PendingIntent.FLAG_IMMUTABLE)
@@ -175,12 +176,28 @@ class SkydiveForeground : android.app.Service() {
             }
             return "F1-F10 touch test started — watch the screen."
         }
+        // Native skip list: offline engine / FIXER / trust commands must NEVER fall
+        // through to peer.steer() (LLM) when QuickJS fails or stalls.
+        val localOnly = low.startsWith("chess") || low.contains("chess demo") || low == "demo chess" ||
+            low.startsWith("fixer ") || low == "fixer" || low.startsWith("trust ") ||
+            low.contains("engine status") || low.contains("engine probe")
         val quoted = JSONObject.quote(text)
         val code = "JSON.stringify({reply: (typeof JoyMiniBot !== 'undefined' " +
             "? JoyMiniBot.handle($quoted) : null)})"
-        val raw = runCatching { HotEngine.evaluate(code, "steer.js") }.getOrNull() ?: return null
-        return runCatching { JSONObject(raw) }.getOrNull()?.optString("reply")
+        val raw = runCatching { HotEngine.evaluate(code, "steer.js") }.getOrNull()
+        if (raw == null || raw.startsWith("JS error:") || raw == "Engine not started") {
+            val reason = "localCommand eval failed: ${(raw ?: "null").take(300)}"
+            JoySettings(this).saveFact("last_steer_error", reason)
+            return if (localOnly) "Engine error — $reason" else null
+        }
+        val reply = runCatching { JSONObject(raw).optString("reply") }.getOrNull()
             ?.takeIf { it.isNotBlank() && it != "null" }
+        if (reply == null && localOnly) {
+            val reason = "No MiniBot reply for local-only command: ${text.take(120)}"
+            JoySettings(this).saveFact("last_steer_error", reason)
+            return "Engine error — $reason"
+        }
+        return reply
     }
 
     fun toolsSummary(): String {
@@ -199,9 +216,21 @@ class SkydiveForeground : android.app.Service() {
         return probe
     }
 
+    /** Foreground package for per-app Workspace / board_layout.json identity. */
+    fun currentPackage(): String = runCatching { ax.target()?.app }.getOrNull().orEmpty()
+
+    /** Truthful overlay diagnostics (attached, enabled, capture size, shapes). */
+    fun overlayStatus(): String = controls?.diagnostics() ?: "No overlay window attached"
+
+    private fun recordOverlayError(reason: String) {
+        JoySettings(this).saveFact("last_overlay_draw_error", reason.take(400))
+    }
+
     fun setTouchLock(on: Boolean) {
         if (active !== this) return
-        JoySettings(this).touchShield = on
+        val settings = JoySettings(this)
+        settings.touchShield = on
+        settings.saveFact("touch_shield_state", if (on) "ON" else "OFF")
         controls?.setTouchLock(on)
     }
 
@@ -303,10 +332,21 @@ class SkydiveForeground : android.app.Service() {
                 "overlay_line", "overlay_circle", "overlay_ripple", "overlay_finger", "overlay_thinking" -> {
                     val cw = if (w != 0) w else screen.width()
                     val ch = if (h != 0) h else screen.height()
-                    controls?.canvasLayer()?.from(p, cw, ch)
-                    done(true)
+                    val canvas = controls?.canvasLayer()
+                    val ok = canvas?.from(p, cw, ch) == true && canvas.isAttachedToWindow
+                    if (!ok) recordOverlayError("$method: overlay detached or draw disabled")
+                    done(ok)
                 }
-                "overlay_clear" -> done(controls?.canvasLayer()?.let { it.clear(); true } == true)
+                "overlay_arrows" -> {
+                    val cw = if (w != 0) w else screen.width()
+                    val ch = if (h != 0) h else screen.height()
+                    val canvas = controls?.canvasLayer()
+                    val ok = canvas?.fromArrows(p.optJSONArray("arrows"), cw, ch) == true &&
+                        canvas.isAttachedToWindow
+                    if (!ok) recordOverlayError("overlay_arrows: overlay detached or draw disabled")
+                    done(ok)
+                }
+                "overlay_clear" -> done(controls?.canvasLayer()?.let { it.clear(); it.isAttachedToWindow } == true)
                 "touch_lock" -> { setTouchLock(p.optBoolean("enabled", true)); done(true) }
                 "multi_touch" -> {
                     // Do not block on target == null: dispatchGesture can still reach the
@@ -384,8 +424,9 @@ class SkydiveForeground : android.app.Service() {
             Log.w("Joyride", "Could not show timeout message", e)
             false
         }
-        // Detach PipBar, TouchShield and all overlays as soon as no task is running.
+        // Detach active PipBar, TouchShield and overlays, then show the idle PiP channel.
         controls?.close()
+        ax.refreshIdlePip()
         StartWidget.refresh(this)
         if (reason == null && count > 0) StartWidget.sessionCompleted(this)
         if (accessDenied) {

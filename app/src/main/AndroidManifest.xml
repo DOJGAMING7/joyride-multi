@@ -32,8 +32,16 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <activity android:name=".skydive.SteerActivity" android:exported="false"
+        <activity android:name=".skydive.PipExpandedActivity" android:exported="false"
+            android:theme="@style/PipExpanded"
             android:windowSoftInputMode="stateVisible|adjustResize"/>
+        <activity android:name=".art.DrawGuideActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".art.PreviewActivity" android:exported="false"/>
+        <activity android:name=".art.ChatActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".art.HistoryActivity" android:exported="false"/>
+        <activity android:name=".art.WorkspaceActivity" android:exported="false"/>
         <activity-alias android:name="${applicationId}.WidgetStart"
             android:targetActivity=".MainActivity" android:exported="false"/>
         <receiver android:name=".StartWidget" android:exported="false" android:label="@string/widget_name">

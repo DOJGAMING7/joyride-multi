@@ -151,6 +151,11 @@ class MainActivity : ComponentActivity() {
                 override fun changed() = refresh()
                 override fun openEngine() = show(Page.ENGINE)
                 override fun openTools() = show(Page.TOOLS)
+                override fun openDrawGuide() = openScreen(inc.`fun`.joyride.art.DrawGuideActivity::class.java)
+                override fun openPreview() = openScreen(inc.`fun`.joyride.art.PreviewActivity::class.java)
+                override fun openChat() = openScreen(inc.`fun`.joyride.art.ChatActivity::class.java)
+                override fun openHistory() = openScreen(inc.`fun`.joyride.art.HistoryActivity::class.java)
+                override fun openWorkspace() = openScreen(inc.`fun`.joyride.art.WorkspaceActivity::class.java)
             })
             Page.ENGINE -> EngineView(this, ::goBack)
             Page.TOOLS -> ToolsView(this, ::goBack)
@@ -575,10 +580,25 @@ class MainActivity : ComponentActivity() {
             show(Page.SIGN_IN)
             true
         }
+        options.menu.add("💬 Chat").setOnMenuItemClickListener {
+            openScreen(inc.`fun`.joyride.art.ChatActivity::class.java); true
+        }
+        options.menu.add("✏️ Draw Guide").setOnMenuItemClickListener {
+            openScreen(inc.`fun`.joyride.art.DrawGuideActivity::class.java); true
+        }
+        options.menu.add("👁 Preview").setOnMenuItemClickListener {
+            openScreen(inc.`fun`.joyride.art.PreviewActivity::class.java); true
+        }
+        options.menu.add("📁 Workspace").setOnMenuItemClickListener {
+            openScreen(inc.`fun`.joyride.art.WorkspaceActivity::class.java); true
+        }
         options.setOnDismissListener { popup = null }
         popup = options
         options.show()
     }
+
+    private fun openScreen(cls: Class<*>) =
+        startActivity(Intent(this, cls).addFlags(Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS))
 
     private fun startVoice() = startTask("")
 
@@ -589,9 +609,22 @@ class MainActivity : ComponentActivity() {
         startTask(text.take(4000))
     }
 
-    /** An empty task is a voice session. */
+    /** An empty task is a voice session. Local MiniBot commands resolve first off main. */
     private fun startTask(task: String) {
         if (page != Page.HOME || accessDenied || signing || live || pendingStart) return
+        if (task.isNotEmpty()) {
+            MiniBotBridge.localReplyAsync(task) { reply ->
+                if (reply != null && !isFinishing) {
+                    (current as? HomeView)?.showReply(reply)
+                    Toast.makeText(this, reply.take(140), Toast.LENGTH_LONG).show()
+                } else if (!isFinishing) beginShare(task)
+            }
+            return
+        }
+        beginShare(task)
+    }
+
+    private fun beginShare(task: String) {
         offerWidget = false
         message = ""
         if (!ready) return show(Page.SIGN_IN)

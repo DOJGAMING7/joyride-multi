@@ -103,14 +103,15 @@ internal class SkydiveGesture(private val ax: SkydiveWindows, private val screen
 
     private data class FingerPoint(val id: Int, val x: Float, val y: Float)
 
-    /** Safe staggered F1-F10 proof: two waves of 5 short real strokes (devices often
-     *  cap concurrent pointers at 5), with visible labeled rings for all 10 fingers. */
+    /** Full-screen spread F1-F10 proof: 2 rows of 5 at x=100/300/500/700/900, y=350/650.
+     *  Two overlapping staggered waves of 5 (Android devices often cap concurrent pointers
+     *  at 5); failures are recorded in last_touch_error for honest diagnostics. */
     fun testTenFinger(onResult: (String) -> Unit) {
         val points = listOf(
-            FingerPoint(1, 200f, 260f), FingerPoint(2, 350f, 260f), FingerPoint(3, 500f, 260f),
-            FingerPoint(4, 650f, 260f), FingerPoint(5, 800f, 260f),
-            FingerPoint(6, 200f, 680f), FingerPoint(7, 350f, 680f), FingerPoint(8, 500f, 680f),
-            FingerPoint(9, 650f, 680f), FingerPoint(10, 800f, 680f)
+            FingerPoint(1, 100f, 350f), FingerPoint(2, 300f, 350f), FingerPoint(3, 500f, 350f),
+            FingerPoint(4, 700f, 350f), FingerPoint(5, 900f, 350f),
+            FingerPoint(6, 100f, 650f), FingerPoint(7, 300f, 650f), FingerPoint(8, 500f, 650f),
+            FingerPoint(9, 700f, 650f), FingerPoint(10, 900f, 650f)
         )
         for (p in points) {
             overlay.canvasLayer().finger(p.id, p.x, p.y)
@@ -142,8 +143,8 @@ internal class SkydiveGesture(private val ax: SkydiveWindows, private val screen
         for ((id, x, y) in points) {
             val px = x * sx
             val py = y * sy
-            val path = at(px, py).apply { lineTo(px + 12f * sx, py + 8f * sy) }
-            builder.addStroke(StrokeDescription(path, delay, 110L, false))
+            val path = at(px, py).apply { lineTo(px + 20f * sx, py + 10f * sy) }
+            builder.addStroke(StrokeDescription(path, delay, 220L, false))
         }
         dispatch(builder.build(), done)
     }

@@ -23,6 +23,11 @@ internal class SettingsView(context: Context, private val llm: LlmSettings, priv
         fun changed()
         fun openEngine()
         fun openTools()
+        fun openDrawGuide()
+        fun openPreview()
+        fun openChat()
+        fun openHistory()
+        fun openWorkspace()
     }
 
     private val joy = JoySettings(context)
@@ -90,6 +95,19 @@ internal class SettingsView(context: Context, private val llm: LlmSettings, priv
             addView(context.pill("Open Tools · Registry & Quick Tests", false) { actions.openTools() },
                 LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = context.dp(10) })
         }
+        section("DOJ-Tools · Screens") {
+            val screens = listOf(
+                "✏️ Draw Guide" to { actions.openDrawGuide() },
+                "👁 Preview (0 touches)" to { actions.openPreview() },
+                "💬 Chat" to { actions.openChat() },
+                "🕘 History" to { actions.openHistory() },
+                "📁 Workspace" to { actions.openWorkspace() }
+            )
+            for ((label, open) in screens) {
+                addView(context.pill(label, false) { open() },
+                    LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = context.dp(8) })
+            }
+        }
         section("Global Rules / Instructions") {
             addView(rules, MATCH_PARENT, WRAP_CONTENT)
             addView(context.pill("Save Instructions", false) {
@@ -112,10 +130,15 @@ internal class SettingsView(context: Context, private val llm: LlmSettings, priv
                 joy.animationsEnabled = it; actions.changed()
             }, MATCH_PARENT, WRAP_CONTENT)
             addView(toggle("Floating PiP text bar", joy.pipEnabled) {
-                joy.pipEnabled = it; actions.changed()
+                joy.pipEnabled = it
+                inc.`fun`.joyride.skydive.SkydiveWindows.instance?.refreshIdlePip()
+                actions.changed()
             }, MATCH_PARENT, WRAP_CONTENT)
             addView(toggle("Voice input (optional)", joy.voiceEnabled) {
                 joy.voiceEnabled = it; actions.changed()
+            }, MATCH_PARENT, WRAP_CONTENT)
+            addView(toggle("Learn Mode (record into Touch Memory)", joy.learnEnabled) {
+                joy.learnEnabled = it; actions.changed()
             }, MATCH_PARENT, WRAP_CONTENT)
         }
         section("Provider Pool · Vision / Text-Only") {
@@ -143,6 +166,12 @@ internal class SettingsView(context: Context, private val llm: LlmSettings, priv
                     .setNegativeButton(android.R.string.cancel, null)
                     .setPositiveButton("Clear") { _, _ -> joy.clearWorkspace(); actions.changed() }.show()
             }, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = context.dp(10) })
+        }
+        section("About") {
+            addView(context.label("Joyride Multi v0.3.3 · Hot ${HotModules.manifest(context)?.optString("version", "?") ?: "none"}", 13),
+                MATCH_PARENT, WRAP_CONTENT)
+            addView(context.label("DOJ-Engine (offline) · DOJ-Agent (INTERPRETER/FINDER/LEARNER) · " +
+                "DOJ-Commander · DOJ-Tools · DOJ-Workspace", 12), MATCH_PARENT, WRAP_CONTENT)
         }
     }
 

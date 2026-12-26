@@ -45,6 +45,11 @@ internal class JoySettings(private val context: Context) {
         get() = store.getBoolean("voice_enabled", false)
         set(value) = store.edit().putBoolean("voice_enabled", value).apply()
 
+    /** Opt-in Learn Mode (Draw Guide / Touch Memory recording). */
+    var learnEnabled: Boolean
+        get() = store.getBoolean("learn_enabled", false)
+        set(value) = store.edit().putBoolean("learn_enabled", value).apply()
+
     /** "vision", "text" or "auto" for a saved provider/model pair. */
     fun capability(provider: String, model: String): String =
         store.getString("cap.$provider/$model", "auto") ?: "auto"

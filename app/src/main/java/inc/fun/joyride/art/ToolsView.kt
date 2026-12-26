@@ -14,6 +14,7 @@ import android.widget.Toast
 import inc.`fun`.joyride.R
 import inc.`fun`.joyride.agent.HotEngine
 import inc.`fun`.joyride.agent.JoySettings
+import inc.`fun`.joyride.agent.MiniBotBridge
 import inc.`fun`.joyride.skydive.NativeDiagnostics
 import inc.`fun`.joyride.skydive.SkydiveForeground
 import org.json.JSONArray
@@ -87,27 +88,60 @@ internal class ToolsView(context: Context, private val onBack: () -> Unit) : Fra
         }
     }
 
+    /** Always off main: QuickJS overlay.* calls post to main and would deadlock there. */
     private fun quickTest(name: String) {
-        val result = when (name) {
-            "MultiCursorTool", "TouchShieldTool" -> {
-                NativeDiagnostics.testTenFinger { msg ->
-                    Toast.makeText(context, msg.take(140), Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "$name Quick Test…", Toast.LENGTH_SHORT).show()
+        Thread({
+            val result = when (name) {
+                "MultiCursorTool", "TouchShieldTool" -> {
+                    NativeDiagnostics.testTenFinger { msg ->
+                        Toast.makeText(context, msg.take(140), Toast.LENGTH_SHORT).show()
+                    }
+                    "F1–F10 staggered touch test started…"
                 }
-                "F1–F10 staggered touch test started…"
+                "DrawLinesTool" -> NativeDiagnostics.testDrawLines()
+                "MiniBotRouter" -> MiniBotBridge.localReply("show lines")
+                    ?: "MiniBot router unavailable — Restart Engine."
+                "PoolAimCoPilot" -> runCatching {
+                    val json = HotEngine.evaluate("JSON.stringify(PoolCoPilot.demo())", "tool_test.js")
+                    if (json.startsWith("JS error:")) "Engine error — $json"
+                    else {
+                        // Native batch proof draws real aim vectors without main-thread deadlock.
+                        val drawn = runCatching { HotEngine.evaluate("JSON.stringify(overlay.drawArrows(" +
+                            JSONObject.quote(poolArrowBatch()) + "))", "pool_batch.js") }
+                            .getOrDefault("false")
+                        if (!drawn.contains("true")) NativeDiagnostics.testDrawLines()
+                        json.take(160)
+                    }
+                }.getOrDefault("QuickJS engine not started")
+                "ChessCoPilot" -> runCatching {
+                    val json = HotEngine.evaluate("JSON.stringify(ChessCoPilot.demo())", "tool_test.js")
+                    if (json.startsWith("JS error:")) "Engine error — $json"
+                    else {
+                        // v1.4.0 demo() saved planned_arrows; paint them in one native batch.
+                        if (!MiniBotBridge.paintChessDemoArrows(context)) NativeDiagnostics.testDrawLines()
+                        json.take(160)
+                    }
+                }.getOrDefault("QuickJS engine not started")
+                else -> runCatching {
+                    val json = HotEngine.evaluate("JoyTools.status(${JSONObject.quote(name)})", "tool_test.js")
+                    if (json.startsWith("JS error:")) "Engine error — $json" else json
+                }.getOrDefault("QuickJS engine not started")
             }
-            "DrawLinesTool" -> NativeDiagnostics.testDrawLines()
-            "MiniBotRouter" -> SkydiveForeground.active?.steer("show lines")
-                ?: "MiniBot needs an active AI session."
-            "PoolAimCoPilot" -> runCatching {
-                HotEngine.evaluate("JSON.stringify(PoolCoPilot.demo())", "tool_test.js").take(160)
-            }.getOrDefault("QuickJS engine not started")
-            "ChessCoPilot" -> runCatching {
-                HotEngine.evaluate("JSON.stringify(ChessCoPilot.demo())", "tool_test.js").take(160)
-            }.getOrDefault("QuickJS engine not started")
-            else -> runCatching {
-                HotEngine.evaluate("JoyTools.status(${JSONObject.quote(name)})", "tool_test.js")
-            }.getOrDefault("QuickJS engine not started")
-        }
-        Toast.makeText(context, result.take(160), Toast.LENGTH_LONG).show()
+            post {
+                Toast.makeText(context, result.take(160), Toast.LENGTH_LONG).show()
+            }
+        }, "Joyride-quick-test").start()
+    }
+
+    private fun poolArrowBatch(): String {
+        val arrows = JSONArray()
+        arrows.put(JSONObject().put("from_x", 500).put("from_y", 760).put("to_x", 500)
+            .put("to_y", 420).put("color", "#00e5ff").put("width", 7).put("ttl_ms", 6_000))
+        arrows.put(JSONObject().put("from_x", 500).put("from_y", 420).put("to_x", 720)
+            .put("to_y", 240).put("color", "#34c759").put("width", 7).put("ttl_ms", 6_000))
+        arrows.put(JSONObject().put("from_x", 500).put("from_y", 760).put("to_x", 500)
+            .put("to_y", 890).put("color", "#ffd600").put("width", 6).put("ttl_ms", 6_000))
+        return arrows.toString()
     }
 }
