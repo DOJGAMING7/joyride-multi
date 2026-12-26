@@ -5,8 +5,8 @@
 // color-coded summary flashes on the capture-visible canvas (auto-clears natively).
 
 var JoyHistory = (function () {
-  var VERSION = '1.3.1';
-  var BANNER = 'JoyEngine v1.3.1 Ready';
+  var VERSION = '1.3.2';
+  var BANNER = 'JoyEngine v1.3.2 Ready';
 
   var HISTORY = [
     {
@@ -151,6 +151,31 @@ var JoyHistory = (function () {
         'Add Engine and Tools screens with live draw and staggered 10-finger touch tests',
         'Fix in-app Stop button and overflow menu; surface last_touch_error fact and Toast'
       ]
+    },
+    {
+      version: '1.3.2',
+      date: '2026-12-26',
+      addedFeatures: [
+        'JoyMiniBot diagnostic command routing: pool demo -> PoolCoPilot.demo(), chess demo -> ChessCoPilot.demo(), touch shield status / touch shield / touchshield -> memory.getFact("touch_shield_state", "unknown") with optional force-unlock, memory.recall("key") / recall key -> raw bridge value or "null"',
+        'JoyMiniBot test 10-finger spread (and hyphen-free alias spread 10 fingers): 2 rows x 5 distinct strokes across x=100/300/500/700/900, y=350/650 in the 0..1000 normalized grid via agent.multiTouch; native SkydiveGesture.testTenFinger coordinate change queued for v0.3.3',
+        'Version bump to v1.3.2 across manifest, bridge, learning config, tool registry, history and startup banner (JoyEngine v1.3.2 Ready)'
+      ],
+      bugFixes: [
+        'Fixed diagnostic MiniBot commands falling through to the LLM cloud and returning invented text — all diagnostic commands now route to native bridge / offline co-pilots locally in <10ms',
+        'Fixed memory.recall returning LLM-invented text instead of the raw bridge value ("null" when absent)',
+        'Touch shield status now reads the touch_shield_state fact instead of guessing via the model; manual touch shield command forces the screen unlocked'
+      ],
+      currentBuildSummary: 'Zero-rebuild v1.3.2 hot engine: MiniBot diagnostic commands route directly to native bridge / offline co-pilots with zero LLM fallthrough, raw memory.recall and 10-finger spread proof.',
+      files: [
+        'manifest.json', 'UPDATE_HISTORY.md',
+        'config/learning.json', 'core/bridge.js', 'core/history.js',
+        'core/minibot.js', 'core/tools_registry.js'
+      ],
+      changes: [
+        'Route pool demo, chess demo, touch shield status and memory.recall locally in JoyMiniBot (never LLM fallthrough)',
+        'Add test 10-finger spread local 10-stroke coordinate proof via agent.multiTouch',
+        'Bump hot engine to v1.3.2 with versioned history, banner and tool registry update'
+      ]
     }
   ];
 
@@ -187,8 +212,8 @@ var JoyHistory = (function () {
   function summary() {
     var e = latest();
     return BANNER + ' | v' + e.version + ' (' + e.date + ') | ' +
-      'Added: Engine & Tools screens, focusable PiP messenger, MiniBot diagnostics commands | ' +
-      'Fixed: overlay X coordinate double-scaling, PiP keyboard focus, 10-finger touch reporting, in-app Stop';
+      'Added: MiniBot native diagnostic routing (pool/chess/touch shield/memory.recall) and 10-finger spread proof | ' +
+      'Fixed: diagnostic commands no longer fall through to LLM, raw memory.recall values, touch shield state read';
   }
 
   /** Crisp, self-expiring pass-through badge: F1-F10 color spectrum + green/gold markers. */

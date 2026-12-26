@@ -56,7 +56,7 @@ var JoyTools = (function () {
       name: 'MiniBotRouter',
       version: '1.2.0',
       status: 'ACTIVE',
-      description: '<10ms local keyword + script router: show/hide/clear lines, play easy/normal/pro, custom move / try, start / switch to (core/minibot.js).',
+      description: '<10ms local keyword + script router: show/hide/clear lines, play easy/normal/pro, custom move / try, start / switch to, engine/pool/chess/draw/touch/memory.recall diagnostics and 10-finger spread (core/minibot.js).',
       module: 'core/minibot.js',
       probe: function () { return typeof JoyMiniBot !== 'undefined'; }
     },
@@ -79,7 +79,7 @@ var JoyTools = (function () {
   ];
 
   function format() {
-    var lines = ['JOYRIDE INSTALLED TOOLS | v1.3.1 | ' + TOOLS.length + ' ACTIVE'];
+    var lines = ['JOYRIDE INSTALLED TOOLS | v1.3.2 | ' + TOOLS.length + ' ACTIVE'];
     for (var i = 0; i < TOOLS.length; i++) {
       var t = TOOLS[i];
       lines.push('[' + t.status + '] ' + t.name + ' v' + t.version + ' — ' + t.description);
@@ -118,7 +118,7 @@ var JoyTools = (function () {
   }
 
   return {
-    VERSION: '1.3.1',
+    VERSION: '1.3.2',
     TOOLS: TOOLS,
     format: format,
     json: json,

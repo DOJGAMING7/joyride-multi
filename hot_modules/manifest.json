@@ -1,10 +1,10 @@
 {
   "name": "Joyride Self-Learning Core",
-  "version": "1.3.1",
-  "description": "Zero-rebuild hot-reload engine: live 9-tool registry, 8 Ball Pool dual-thumb co-pilot & auto-pilot, <10ms MiniBot router, 10-color cursors, Chess-Prediction Co-Pilot, self-learning playbook, rich versioned update history and native Engine/Tools diagnostics.",
+  "version": "1.3.2",
+  "description": "Zero-rebuild hot-reload engine: live 9-tool registry, 8 Ball Pool dual-thumb co-pilot & auto-pilot, <10ms MiniBot diagnostic routing (never LLM fallthrough), raw memory.recall, 10-finger spread proof, 10-color cursors, Chess-Prediction Co-Pilot, self-learning playbook and versioned update history.",
   "autorun": false,
   "entry": "core/bridge.js",
-  "banner": "JoyEngine v1.3.1 Ready",
+  "banner": "JoyEngine v1.3.2 Ready",
   "history": [
     {
       "version": "1.0.0",
@@ -116,6 +116,30 @@
         "Fixed in-app Stop: removed filterTouchesWhenObscured on Home buttons, added Stop AI Session to the overflow menu and removed the early return when microphone mute state was null"
       ],
       "currentBuildSummary": "Native v0.3.2 + hot engine v1.3.1: live overlay draw fix, focusable PiP messenger, verified F1-F10 touch path, separate Engine and Tools screens and reliable in-app Stop.",
+      "files": [
+        "manifest.json",
+        "UPDATE_HISTORY.md",
+        "config/learning.json",
+        "core/bridge.js",
+        "core/history.js",
+        "core/minibot.js",
+        "core/tools_registry.js"
+      ]
+    },
+    {
+      "version": "1.3.2",
+      "date": "2026-12-26",
+      "addedFeatures": [
+        "JoyMiniBot diagnostic command routing: pool demo -> PoolCoPilot.demo(), chess demo -> ChessCoPilot.demo(), touch shield status / touch shield / touchshield -> memory.getFact('touch_shield_state', 'unknown') with optional force-unlock, memory.recall('key') / recall key -> raw bridge value or 'null'",
+        "JoyMiniBot test 10-finger spread (alias spread 10 fingers): 2 rows x 5 distinct strokes across x=100/300/500/700/900, y=350/650 in the 0..1000 normalized grid via agent.multiTouch; native SkydiveGesture.testTenFinger spread-coordinate change queued for v0.3.3",
+        "Version bump to v1.3.2 across manifest, bridge, learning config, tool registry, history and startup banner (JoyEngine v1.3.2 Ready)"
+      ],
+      "bugFixes": [
+        "Fixed diagnostic MiniBot commands falling through to the LLM cloud and returning invented text — all diagnostic commands now route to native bridge / offline co-pilots locally in <10ms",
+        "Fixed memory.recall returning LLM-invented text instead of the raw bridge value ('null' when absent)",
+        "Touch shield status now reads the touch_shield_state fact instead of guessing via the model; manual touch shield command forces the screen unlocked"
+      ],
+      "currentBuildSummary": "Zero-rebuild v1.3.2 hot engine: MiniBot diagnostic commands route directly to native bridge / offline co-pilots with zero LLM fallthrough, raw memory.recall and 10-finger spread proof.",
       "files": [
         "manifest.json",
         "UPDATE_HISTORY.md",

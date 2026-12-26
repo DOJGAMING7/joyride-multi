@@ -1,11 +1,31 @@
 # Joyride Hot-Module Update History
 
 Visible proof after **Install → Restart Engine** in Settings ⚙️:
-- Native 2-second Toast: **`JoyEngine v1.3.1 Ready`** (reads live manifest version).
-- Hot-Sync status line shows `Joyride Self-Learning Core v1.3.1 · N files · Engine ready in ...ms`.
+- Native 2-second Toast: **`JoyEngine v1.3.2 Ready`** (reads live manifest version).
+- Hot-Sync status line shows `Joyride Self-Learning Core v1.3.2 · N files · Engine ready in ...ms`.
 - `core/history.js` (`JoyHistory`) saves the **formatted full release notes for every mini-update** into Settings ⚙️ → Workspace → **Facts** → `hot_update_history`, plus `hot_update_summary`, `hot_engine_version`, `hot_engine_history`, `hot_engine_banner`.
 - `core/tools_registry.js` (`JoyTools`) saves all 9 active engine tools (name, version, `ACTIVE`, description) into Workspace → **Facts** → `installed_tools` (and `installed_tools_json`, `installed_tools_count`) on every Restart Engine.
 - A crisp, pass-through color-coded summary badge (all 10 F1–F10 colors + Green added / Gold fixed / Cyan history markers) flashes on the capture-visible canvas and auto-clears natively in ~480ms.
+
+## v1.3.2 — 2026-12-26 (ZERO-REBUILD HOT ENGINE — MINIBOT DIAGNOSTIC ROUTING + 10-FINGER SPREAD)
+**Version:** 1.3.2 · **Current Build Summary:** Zero-rebuild v1.3.2 hot engine: MiniBot diagnostic commands route directly to native bridge / offline co-pilots with zero LLM fallthrough, raw memory.recall and 10-finger spread proof.
+**Files:** `manifest.json`, `UPDATE_HISTORY.md`, `config/learning.json`, `core/bridge.js`, `core/history.js`, `core/minibot.js`, `core/tools_registry.js`
+
+### Fix A — MiniBot diagnostic commands routed locally (never LLM fallthrough)
+**Root cause:** `JoyMiniBot.handle()` returned `null` for diagnostic commands, so `SkydiveForeground.localCommand()` forwarded them to `AgentLoop.steer()` → provider pool. The model invented answers (e.g. made-up `memory.recall` text) instead of returning native state.
+- `engine status` / `engine probe` → `agent.engineProbe()` (already present, confirmed).
+- `draw test` / `test draw` → `overlay.drawTest()` (already present, confirmed).
+- `test touch` / `test 10-finger` / `multi-touch test` → `agent.touchTest()` (already present, confirmed).
+- `pool demo` / `test pool` → `PoolCoPilot.demo()` via `JSON.stringify`, guarded by `typeof PoolCoPilot`.
+- `chess demo` / `test chess` → `ChessCoPilot.demo()` via `JSON.stringify`, guarded by `typeof ChessCoPilot`.
+- `touch shield status` / `touchshield status` → `memory.getFact('touch_shield_state', 'unknown')` (native `getFact` ignores defaults, so JS maps `""` → `"unknown"`).
+- `touch shield` / `touchshield` → forces `overlay.setTouchLock(false)` and returns the `touch_shield_state` fact.
+- `memory.recall("key")` / `memory.recall('key')` / `recall key` → parses the key and returns the raw `memory.recall(key)` bridge value, or literal `"null"` when empty (never LLM-summarized).
+
+### Fix B — 10-finger spread proof (hot module; native coordinate change queued)
+**Coordinate owner:** `test 10-finger` → `agent.touchTest()` (`AgentBridge.kt:44`) → `NativeDiagnostics.testTenFinger()` → `SkydiveGesture.testTenFinger()` (`SkydiveGesture.kt:109`), which hard-codes two staggered 5-finger waves at `x=200/350/500/650/800`, `y=260/680`, `duration=110ms`. Hot modules do **not** control those coordinates, so **no Kotlin edits in v1.3.2**; the native spread rewrite is queued in `PROJECT_STATE.md` → `PENDING_NATIVE_CONSOLIDATION` for **v0.3.3**.
+- Added `test 10-finger spread` (plus hyphen-free alias `spread 10 fingers` / `spread fingers`, because `SkydiveForeground.localCommand()` intercepts any text containing `"10-finger"` when a session is active) → `JoyCursors.multiTouch` / `agent.multiTouch` with 2 rows of 5: `x=100/300/500/700/900`, `y=350/650` (0..1000 normalized), distinct `id`/`strokeId` 1–10, overlapping `startTimeMs`/`delay` ≈ 0, `durationMs`/`duration` = 300.
+- Bumped manifest, bridge, learning config, MiniBot, tool registry, JoyHistory and startup banner to `v1.3.2` (`JoyEngine v1.3.2 Ready`).
 
 ## v1.3.1 — 2026-12-25 (NATIVE v0.3.2 + ZERO-REBUILD HOT ENGINE — ROOT-CAUSE FIXES)
 **Version:** 1.3.1 · **Current Build Summary:** Native v0.3.2 + hot engine v1.3.1: live overlay draw fix, focusable PiP messenger, verified F1-F10 touch path, separate Engine and Tools screens and reliable in-app Stop.

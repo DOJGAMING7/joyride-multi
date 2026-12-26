@@ -44,6 +44,61 @@ var JoyMiniBot = (function () {
     return found;
   }
 
+  /** Parse `memory.recall("key")` / `memory.recall('key')` / `recall key` -> raw key. */
+  function recallKey(raw) {
+    var s = String(raw || '').trim().replace(/;+\s*$/, '');
+    var m = /^(?:memory\s*\.\s*recall|recall)\s*\(\s*(["']?)(.*?)\1\s*\)$/i.exec(s);
+    if (m) return m[2].trim();
+    m = /^(?:memory\s*\.\s*recall|recall)\s+(.+)$/i.exec(s);
+    if (m) return m[1].trim().replace(/^["']/, '').replace(/["']$/, '').trim();
+    return null;
+  }
+
+  /** Read raw bridge value only — never invent or summarize recalled facts. */
+  function recallFact(raw) {
+    var key = recallKey(raw);
+    if (key === null || key === '') return 'null';
+    var value = null;
+    try { value = memory.recall(key); } catch (e) { return 'null'; }
+    return value === null || value === undefined || value === '' ? 'null' : String(value);
+  }
+
+  function touchShieldStatus(forceUnlock) {
+    if (forceUnlock) {
+      try { overlay.setTouchLock(false); } catch (e) {}
+    }
+    var saved = '';
+    try { saved = memory.getFact('touch_shield_state', 'unknown'); } catch (e) {}
+    var text = saved ? String(saved) : 'unknown';
+    return (forceUnlock ? 'Touch shield unlocked · state: ' : 'Touch shield: ') + text;
+  }
+
+  /** Spread 10 distinct strokes across 2 rows of 5 in the 0..1000 normalized grid. */
+  function tenFingerSpread() {
+    var xs = [100, 300, 500, 700, 900];
+    var ys = [350, 650];
+    var strokes = [];
+    for (var row = 0; row < 2; row++) {
+      for (var col = 0; col < 5; col++) {
+        var id = row * 5 + col + 1;
+        strokes.push({
+          id: id, strokeId: id,
+          x: xs[col], y: ys[row],
+          phase: 'down', hold: false, spawn: true,
+          delay: 0, startTimeMs: 0,
+          duration: 300, durationMs: 300
+        });
+      }
+    }
+    var ok = typeof JoyCursors !== 'undefined'
+      ? JoyCursors.multiTouch(strokes)
+      : agent.multiTouch(JSON.stringify({ strokes: strokes }));
+    state.lastCommand = 'test 10-finger spread';
+    persist();
+    return ok ? 'F1-F10 spread gesture dispatched (2 rows x 5, x=100/300/500/700/900, y=350/650)'
+              : 'F1-F10 spread gesture rejected — see last_touch_error';
+  }
+
   function customMove(rest) {
     var raw = rest.trim();
     // Direct multi-cursor JSON: {"strokes":[...]} or [{...}]
@@ -114,6 +169,21 @@ var JoyMiniBot = (function () {
     if (t === 'engine status' || t === 'engine probe') return agent.engineProbe();
     if (t === 'draw test' || t === 'test draw') return overlay.drawTest();
     if (t === 'test touch' || t === 'test 10-finger' || t === 'multi-touch test') return agent.touchTest();
+    if (t === 'pool demo' || t === 'test pool') {
+      if (typeof PoolCoPilot === 'undefined') return 'PoolCoPilot not loaded';
+      try { return JSON.stringify(PoolCoPilot.demo()); }
+      catch (e) { return 'Pool demo error: ' + (e && e.message ? e.message : 'failed'); }
+    }
+    if (t === 'chess demo' || t === 'test chess') {
+      if (typeof ChessCoPilot === 'undefined') return 'ChessCoPilot not loaded';
+      try { return JSON.stringify(ChessCoPilot.demo()); }
+      catch (e) { return 'Chess demo error: ' + (e && e.message ? e.message : 'failed'); }
+    }
+    if (t === 'touch shield status' || t === 'touchshield status') return touchShieldStatus(false);
+    if (t === 'touch shield' || t === 'touchshield') return touchShieldStatus(true);
+    if (t === 'test 10-finger spread' || t === 'test 10 finger spread' ||
+        t === 'spread 10 fingers' || t === 'spread fingers') return tenFingerSpread();
+    if (/^memory\s*\.\s*recall\b|^recall\b/.test(t)) return recallFact(raw);
     if (/^custom move\b|^try\b/.test(t)) return customMove(raw.replace(/^(custom move|try)\s*/i, ''));
 
     var start = /^(start|switch to|launch|run)\s+(.+)$/.exec(raw);
@@ -133,7 +203,7 @@ var JoyMiniBot = (function () {
   function install() { persist(); return stats(); }
 
   return {
-    VERSION: '1.3.1', state: state, handle: handle, route: handle,
+    VERSION: '1.3.2', state: state, handle: handle, route: handle,
     stop: stop, setMode: setMode, stats: stats, install: install
   };
 })();

@@ -118,6 +118,29 @@ Upstream base: `fundotinc/joyride` (MIT, Skydive port). This fork adds the multi
 | Chatbox / Instructions / Personality / Workspace | New `HomeView` or `Page.SETTINGS` Compose-free View classes in `app/src/main/java/inc/fun/joyride/art/`; persist in `SharedPreferences` or JSON files; prepend to `AgentLoop.system()` / `LlmRouter.complete` system callback | `AgentLoop.system(normalized: Boolean)` and `AgentPeer.loop` lambda `AgentLoop.system(AgentLoop.usesGrid(it.model))` |
 | Hot-sync without APK rebuild spam | `.github/workflows/build.yml` `on.push.paths-ignore` OR separate `hot-modules` branch; fork under `DOJGAMING7` needed for push | workflow `on: push: branches: [main, master]` |
 
+## 8B. MiniBot Command Routing Table (v1.3.2 — `hot_modules/core/minibot.js`)
+
+`JoyMiniBot.handle(text)` runs via `SkydiveForeground.localCommand()` / `SteerActivity.localMiniBotReply()`. Every row below returns a local string in `<10ms` and **never falls through to `peer.steer()` / LLM**; unmatched text returns `null` → AI pool.
+
+| Command (case-insensitive) | Local handler | Native / offline target |
+|---|---|---|
+| `show lines` / `show vectors`, `hide lines`, `clear lines` / `clear canvas` | `JoyCursors.showLines`, `clearCanvas` | `overlay.clear` |
+| `play easy` / `play normal` / `play pro` | `setMode` | `memory.saveFact('minibot_state', ...)` |
+| `stop` / `halt` / `stop script` | `stop` | `JoyCursors.releaseAll`, `clearCanvas` |
+| `list tools` / `show tools` | `JoyTools.list()` | `installed_tools` fact |
+| `engine status` / `engine probe` | direct | `agent.engineProbe()` (`AgentBridge.kt:40`) |
+| `draw test` / `test draw` | direct | `overlay.drawTest()` (`AgentBridge.kt:83`) |
+| `test touch` / `test 10-finger` / `multi-touch test` | direct | `agent.touchTest()` → `NativeDiagnostics.testTenFinger()` → `SkydiveGesture.testTenFinger()` (native coordinates, v0.3.3 spread queued) |
+| `test 10-finger spread` / `test 10 finger spread` / `spread 10 fingers` / `spread fingers` | `tenFingerSpread()` | `JoyCursors.multiTouch` / `agent.multiTouch`: 2 rows x 5, `x=100/300/500/700/900`, `y=350/650`, distinct `strokeId`, `startTimeMs≈0`, `durationMs=300` |
+| `pool demo` / `test pool` | guarded `PoolCoPilot.demo()` | `scripts/pool_aim.js:169`, `JSON.stringify` |
+| `chess demo` / `test chess` | guarded `ChessCoPilot.demo()` | `scripts/chess_prediction.js:77`, `JSON.stringify` |
+| `touch shield status` / `touchshield status` | `touchShieldStatus(false)` | `memory.getFact('touch_shield_state','unknown')` (`""` → `"unknown"`) |
+| `touch shield` / `touchshield` | `touchShieldStatus(true)` | `overlay.setTouchLock(false)` + fact read |
+| `memory.recall("key")` / `memory.recall('key')` / `recall key` | `recallFact(raw)` | `memory.recall(key)` → raw value or `"null"` (`AgentBridge.kt:94`) |
+| `custom move ...` / `try ...`, `start` / `switch to` / `launch` / `run` ... | `customMove`, `agent.launch` | `JoyCursors.parallelDrag`, native task launch |
+
+**Native fast-path precedence**: with an active AI session, `SkydiveForeground.localCommand()` (`SkydiveForeground.kt:164-179`) intercepts any text containing `engine status`, `list tools`, `draw test`, `10-finger`, `test touch` or `multi-touch test` before QuickJS. Use the hyphen-free alias `spread 10 fingers` to reach the hot-side spread proof during an active session.
+
 ## 9. VERIFY / Decisions (confirmed by user 2026-12-24)
 
 1. **Repo & push rights (DECIDED)**: fork `Manishkumarsingh41/joyride-multi` → `DOJGAMING7/joyride-multi` and push all future changes there.

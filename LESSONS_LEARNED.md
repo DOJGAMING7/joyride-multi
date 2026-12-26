@@ -11,6 +11,7 @@ Mandatory reading before any native build or release. These rules come from the 
 - "If the model degrades (token limit, wrong model), STOP and ask before building."
 - "Never overwrite PROJECT_STATE.md or REPO_MAP.md — always restore from backups/ first, then append."
 - "Before any native build, quote the exact workflow naming lines and confirm the fix is in the same push as the version bump."
+- "MiniBot must route diagnostic commands to native bridge — never fall through to LLM. memory.recall must return raw value, not LLM-invented text."
 
 ## Baseline rules (Phase 5 — verbatim)
 
