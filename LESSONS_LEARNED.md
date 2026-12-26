@@ -43,6 +43,7 @@ Mandatory reading before any native build or release. These rules come from the 
 17. "3-strike breaker: 3 consecutive failures → stop session + escalate + log. No silent looping."
 18. "FIXER log capped at 100 entries (ring buffer). Trust state storage is workspace/_global/trust.json — script files immutable."
 19. "v1.4.0 FIXER is error-only detection. Screen-diff verification is v0.3.3 native."
+20. "4 compile errors from the v0.3.3 first build (android:dimAmount theme attr, missing R/LinearLayout.LayoutParams in ScreenKit, return@when label, and two lambda-type mismatches) were fixed in corrective commit e08bc33. Lesson: run gradle locally when possible; if no JDK/Android SDK is available, expect 1–2 CI correction cycles for large native builds and validate every new Kotlin file's imports, labels and lambda types before pushing."
 
 ## Baseline rules (Phase 5 — verbatim)
 
