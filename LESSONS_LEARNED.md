@@ -12,6 +12,7 @@ Mandatory reading before any native build or release. These rules come from the 
 - "Never overwrite PROJECT_STATE.md or REPO_MAP.md — always restore from backups/ first, then append."
 - "Before any native build, quote the exact workflow naming lines and confirm the fix is in the same push as the version bump."
 - "MiniBot must route diagnostic commands to native bridge — never fall through to LLM. memory.recall must return raw value, not LLM-invented text."
+- "Never edit `.github/workflows/build.yml` inside a hot-module-only push: GitHub evaluates the previous workflow file / treats workflow-file changes as triggering, bypassing `paths-ignore` and queueing a full APK build (run `51934666592`, cancelled immediately). Add doc ignores only at a native phase gate."
 
 ## Baseline rules (Phase 5 — verbatim)
 
