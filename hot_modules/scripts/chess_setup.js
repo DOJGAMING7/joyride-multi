@@ -78,7 +78,7 @@ var ChessSetup = (function () {
   }
 
   return {
-    VERSION: '1.3.3.1',
+    VERSION: '1.3.3.2',
     DEFAULT_PACKAGE: DEFAULT_PACKAGE,
     layoutKey: layoutKey,
     getLayout: getLayout,

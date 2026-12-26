@@ -54,7 +54,7 @@ var JoyTools = (function () {
     },
     {
       name: 'MiniBotRouter',
-      version: '1.3.3.1',
+      version: '1.3.3.2',
       status: 'ACTIVE',
       description: '<10ms local keyword + script router: show/hide/clear lines, play easy/normal/pro, custom move / try, start / switch to, engine/pool/chess/draw/touch/memory.recall diagnostics, chess fen/layout/setup, and 10-finger spread (core/minibot.js).',
       module: 'core/minibot.js',
@@ -62,7 +62,7 @@ var JoyTools = (function () {
     },
     {
       name: 'ChessCoPilot',
-      version: '1.3.3.1',
+      version: '1.3.3.2',
       status: 'ACTIVE',
       description: 'System 2 100% offline Chess Co-Pilot: pure-JS minimax + per-app workspace board layout; Green best, Yellow backup, Red opponent threat arrows (scripts/chess_prediction.js, scripts/chess_setup.js).',
       module: 'scripts/chess_prediction.js',

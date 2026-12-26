@@ -1,11 +1,27 @@
 # Joyride Hot-Module Update History
 
 Visible proof after **Install → Restart Engine** in Settings ⚙️:
-- Native 2-second Toast: **`JoyEngine v1.3.3.1 Ready`** (reads live manifest version).
-- Hot-Sync status line shows `Joyride Self-Learning Core v1.3.3.1 · N files · Engine ready in ...ms`.
+- Native 2-second Toast: **`JoyEngine v1.3.3.2 Ready`** (reads live manifest version).
+- Hot-Sync status line shows `Joyride Self-Learning Core v1.3.3.2 · N files · Engine ready in ...ms`.
 - `core/history.js` (`JoyHistory`) saves the **formatted full release notes for every mini-update** into Settings ⚙️ → Workspace → **Facts** → `hot_update_history`, plus `hot_update_summary`, `hot_engine_version`, `hot_engine_history`, `hot_engine_banner`.
 - `core/tools_registry.js` (`JoyTools`) saves all 9 active engine tools (name, version, `ACTIVE`, description) into Workspace → **Facts** → `installed_tools` (and `installed_tools_json`, `installed_tools_count`) on every Restart Engine.
 - A crisp, pass-through color-coded summary badge (all 10 F1–F10 colors + Green added / Gold fixed / Cyan history markers) flashes on the capture-visible canvas and auto-clears natively in ~480ms.
+
+## v1.3.3.2 — 2026-12-26 (ZERO-REBUILD HOT ENGINE — CHESS DEMO INTERCEPT + QUICK TEST ANR FIX)
+**Version:** 1.3.3.2 · **Current Build Summary:** Zero-rebuild v1.3.3.2 hot engine: ANR-free main-thread demo, MiniBot `chess demo` interception restored (no LLM fallthrough), safe `drawTest` visible proof, bounded error facts and ready background-thread arrow API. Native async overlay bridge queued for v0.3.3.
+**Files:** `manifest.json`, `UPDATE_HISTORY.md`, `config/learning.json`, `core/bridge.js`, `core/history.js`, `core/minibot.js`, `core/tools_registry.js`, `scripts/chess_prediction.js`
+
+**Shared root cause (both issues):** `ToolsView.quickTest()` (`:105`) and `SkydiveForeground.localCommand()` (`:181`, via `SteerActivity.submit()` → `active.steer()`) call `HotEngine.evaluate(...)` **on Android's main thread**. `AgentBridge.dispatch()` (`:140-148`) does `main.post { session.dispatch(...) }` then `runBlocking { withTimeoutOrNull(4_000) { done.await() } ?: false }`. With an active screen-share session the posted work cannot run because the main thread is blocked → **4,000ms per `overlay.*` call**. v1.3.3.1 `renderArrows()` made 16 such calls (`overlay.clear` + 3 × [3 `drawLine` + `animateRipple` + `finger`]) = **64 seconds of UI-thread stall → ANR**. In `localCommand()`, the blocked evaluation threw / returned non-JSON → `runCatching` returned `null` → `SkydiveForeground.steer()` fell through to `peer?.steer(text)` → **LLM interpreted `chess demo` as a normal task and opened chess.com**. `SkydiveForeground.localCommand()` has NO `chess`/`demo` substring intercept; the deployed v1.3.3.1 aliases were correct — the deadlock was the intercept.
+
+### Fix Issue 1 — `chess demo` route intercept
+- Removing blocking `overlay.*` calls from `ChessCoPilot.demo()` makes `HotEngine.evaluate` return compact JSON in ~300ms, so `JoyMiniBot.handle("chess demo")` returns a non-null string and `localCommand()` never falls through to `peer.steer()` / LLM.
+- No Kotlin edit and no alias workaround required; `chess demo`, `test chess`, `chess`, `chess preview`, `demo chess` all take the same `ChessCoPilot.demo()` path as Tools Quick Test; `chess difficulty` remains separate.
+- `chess fen` also passes `allowOverlay=false` to avoid the same main-thread stall.
+
+### Fix Issue 2 — Quick Test ANR
+- `renderArrows(specs, allowOverlay)` / `draw(moves, layout, allowOverlay)` / `drawDemoArrows(allowOverlay)`: `allowOverlay=false` performs **zero** `overlay.clear` / `drawLine` / `animateRipple` / `finger` calls, returns honest `{drawn:0, draw_errors:3, skipped:true}` and records `last_chess_draw_error` (capped at 480 chars). Background-thread callers (`refresh()`, `js_call`) keep real verified arrows.
+- `demo()` calls `renderArrows(specs, false)` and then exactly ONE safe `overlay.drawTest()` — `NativeDiagnostics.onMain()` executes inline when already on the main Looper, so it draws a 9s colored proof with zero deadlock. Compact JSON (155 chars) includes `drawn:0`, `draw_errors:3`, `hint:"ui_thread_blocked"`, `proof:"draw_test"` and the offline minimax result; full `planned_arrows` are saved in `chess_last_result` for `ChessCoPilot.drawDemoArrows()` on a background `js_call`.
+- All v1.3.3.1 honesty improvements preserved (`drawn` counter, `draw_errors`, `hint`, `last_chess_draw_error`, verified `drawLine` truthfulness).
 
 ## v1.3.3.1 — 2026-12-26 (ZERO-REBUILD HOT ENGINE — ARROW VISIBILITY + CHESS DEMO ROUTE)
 **Version:** 1.3.3.1 · **Current Build Summary:** Zero-rebuild v1.3.3.1 hot engine: verified arrow `drawLine` success, center-screen 10s demo/preview arrows, honest `draw_errors` diagnostics and unified `chess demo` route. Live play arrows remain 4s.

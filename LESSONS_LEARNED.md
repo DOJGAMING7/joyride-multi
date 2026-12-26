@@ -29,6 +29,13 @@ Mandatory reading before any native build or release. These rules come from the 
 9. "DOJ safety/learning contract: phrases.json fuzzy match ≥0.7 offline → System 1 on miss → save phrase; script metadata {name, version, preconditions, expected_result, on_failure, max_ms, safety}; trust draft→verified→trusted→broken with Preview gate (draw arrows, zero touches); theme_hash per board_layout.json; 5 learning types via Observe→Distill→Crystallize gate; rails forbidden_packages, max_taps_per_minute 60, require_confirm_for, max_session_minutes 30."
 10. "Native overlay draw truthfulness (SkydiveForeground.dispatch done(true) even when controls==null) is queued for the ONE consolidated v0.3.3 native build — never patch Kotlin inside a hot-module-only push."
 
+## v1.3.3.2 Mandatory rules (4 exact — main-thread ANR + MiniBot LLM fallthrough)
+
+11. "Never call overlay.* synchronously from a HotEngine.evaluate invoked on Android's main thread (ToolsView.quickTest, SteerActivity.localMiniBotReply, SkydiveForeground.localCommand): AgentBridge.dispatch posts to main and blocks 4000ms per call, so 16 calls = 64s ANR."
+12. "A MiniBot command that throws or times out inside HotEngine.evaluate returns null from localCommand() and silently falls through to peer.steer() (LLM) — protect hot commands against native bridge blocking so 'chess demo' can never become an AI task that opens chess.com."
+13. "overlay.drawTest() is the ONLY safe visual proof on the main thread because NativeDiagnostics.onMain() executes inline when Looper.myLooper() == main; use it for 9s visible proof while keeping drawn/draw_errors/hint/last_chess_draw_error honest."
+14. "Cap last_chess_draw_error at 480 chars and persist planned_arrows in chess_last_result; real background-thread arrows belong to ChessCoPilot.drawDemoArrows() behind a native async/batch overlay bridge queued for v0.3.3 — never revert v1.3.3.1 honesty improvements to hide a deadlock."
+
 ## Baseline rules (Phase 5 — verbatim)
 
 - "Do not bundle Phase 2 native items during Phase 1 hot-module mode."

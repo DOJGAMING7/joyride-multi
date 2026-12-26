@@ -192,7 +192,11 @@ var JoyMiniBot = (function () {
       var fen = raw.replace(/^chess\s+fen\s*/i, '').trim();
       try {
         var solved = ChessCoPilot.solveFromFen(fen);
-        solved.drawn = ChessCoPilot.draw(solved).drawn;
+        // v1.3.3.2: MiniBot runs on Android's main thread -> no blocking overlay.* calls.
+        var fenDraw = ChessCoPilot.draw(solved, ChessCoPilot.activeLayout(), false);
+        solved.drawn = fenDraw.drawn;
+        solved.draw_errors = fenDraw.draw_errors;
+        solved.skipped = true;
         return JSON.stringify(solved);
       } catch (e) { return 'Chess FEN error: ' + (e && e.message ? e.message : 'failed'); }
     }
@@ -232,7 +236,7 @@ var JoyMiniBot = (function () {
   function install() { persist(); return stats(); }
 
   return {
-    VERSION: '1.3.3.1', state: state, handle: handle, route: handle,
+    VERSION: '1.3.3.2', state: state, handle: handle, route: handle,
     stop: stop, setMode: setMode, stats: stats, install: install
   };
 })();

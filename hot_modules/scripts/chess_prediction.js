@@ -1,12 +1,14 @@
-// CHESS-PREDICTION Co-Pilot — v1.3.3.1 SYSTEM 2 (100% OFFLINE ENGINE).
+// CHESS-PREDICTION Co-Pilot — v1.3.3.2 SYSTEM 2 (100% OFFLINE ENGINE).
 // Zero AI API calls, zero network calls. Pixel/FEN -> minimax -> draw -> touch.
 // Per-app board layout is read from workspace/{package}/chess/board_layout.json.
 // One-time System 1 vision calibration lives in scripts/chess_setup.js only.
-// v1.3.3.1: verified drawLine success, center-screen demo arrows, 10s demo visibility,
-// error surfacing via last_chess_draw_error + draw_errors.
+// v1.3.3.2: ZERO blocking overlay.* calls inside demo()/MiniBot hot commands
+// (fixes main-thread AgentBridge.dispatch 4s-per-call deadlock + LLM fallthrough).
+// Honesty preserved: drawn, draw_errors, hint, last_chess_draw_error.
 
 var ChessCoPilot = (function () {
-  var VERSION = '1.3.3.1';
+  var VERSION = '1.3.3.2';
+  var MAX_ERROR_FACT_CHARS = 480;
   var GREEN = '#34c759', YELLOW = '#ffd600', RED = '#ff5252';
   var START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   var DEFAULT_LAYOUT = {
@@ -78,7 +80,8 @@ var ChessCoPilot = (function () {
   }
   function arrowWidth() { return Number(useConfig().arrowWidth) || ARROW_WIDTH; }
   function saveDrawError(errors) {
-    try { memory.saveFact('last_chess_draw_error', errors.length ? JSON.stringify(errors) : ''); }
+    var text = errors.length ? JSON.stringify(errors).slice(0, MAX_ERROR_FACT_CHARS) : '';
+    try { memory.saveFact('last_chess_draw_error', text); }
     catch (e) {}
   }
 
@@ -537,9 +540,22 @@ var ChessCoPilot = (function () {
     try { overlay.animateRipple(b.x, b.y, color); overlay.finger(1, a.x, a.y); } catch (e) {}
     return ok === true;
   }
-  /** Only increments drawn when every overlay.drawLine() in vectorArrow returns true. */
-  function renderArrows(specs) {
+  /**
+   * v1.3.3.2: allowOverlay MUST be true only when HotEngine.evaluate runs on a
+   * background thread (e.g. native js_call). ToolsView.quickTest() and
+   * SkydiveForeground.localCommand() evaluate on Android's main thread, where
+   * AgentBridge.dispatch() posts to main and blocks 4000ms PER overlay.* call
+   * (16 calls = 64s ANR + MiniBot null -> LLM fallthrough). Skipping overlay.*
+   * keeps demo() ~300ms and honest; drawn never over-reports.
+   */
+  function renderArrows(specs, allowOverlay) {
     var errors = [], count = 0, failed = 0, w = arrowWidth();
+    if (allowOverlay !== true) {
+      for (var k = 0; k < specs.length; k++) errors.push(specs[k].key + ':ui_thread_skipped');
+      lastDrawErrors = errors;
+      saveDrawError(errors);
+      return { drawn: 0, draw_errors: specs.length, errors: errors, skipped: true };
+    }
     try {
       if (overlay.clear() !== true) errors.push('overlay.clear_failed');
     } catch (e) { errors.push('overlay.clear:' + errText(e)); }
@@ -555,38 +571,56 @@ var ChessCoPilot = (function () {
     lastDrawAt = Date.now();
     lastDrawErrors = errors;
     saveDrawError(errors);
-    return { drawn: count, draw_errors: failed, errors: errors };
+    return { drawn: count, draw_errors: failed, errors: errors, skipped: false };
   }
-  function draw(moves, layout) {
+  function plannedMoveArrows(moves, layout) {
     moves = moves || {};
-    var c = colors(), l = layout || activeLayout();
-    var best = moves.best || '', backup = moves.backup || '', threat = moves.threat || '';
-    var specs = [];
+    var c = colors(), l = layout || activeLayout(), specs = [];
     function add(move, color, key) {
       if (move.length < 4) return;
       var a = squareCenter(move.slice(0, 2), l), b = squareCenter(move.slice(2, 4), l);
       if (a && b) specs.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y, color: color, key: key });
     }
-    add(best, c.best, 'best');
-    add(backup, c.backup, 'backup');
-    add(threat, c.threat, 'threat');
-    var r = renderArrows(specs);
-    var out = { drawn: r.drawn, draw_errors: r.draw_errors, best: best, backup: backup, threat: threat };
+    add(moves.best || '', c.best, 'best');
+    add(moves.backup || '', c.backup, 'backup');
+    add(moves.threat || '', c.threat, 'threat');
+    return specs;
+  }
+  function plannedDemoArrows(packageName) {
+    if (activeLayout(packageName).package === 'default') return demoArrowSpecs();
+    return plannedMoveArrows(lastDemo, activeLayout(packageName));
+  }
+  function draw(moves, layout, allowOverlay) {
+    moves = moves || {};
+    var r = renderArrows(plannedMoveArrows(moves, layout), allowOverlay === false ? false : true);
+    var out = { drawn: r.drawn, draw_errors: r.draw_errors, best: moves.best || '',
+                backup: moves.backup || '', threat: moves.threat || '' };
+    if (r.skipped) out.skipped = true;
     if (moves.eval !== undefined) out.eval = moves.eval;
     if (moves.ms !== undefined) out.ms = moves.ms;
     if (moves.depth !== undefined) out.depth = moves.depth;
     try { memory.saveFact('chess_last_result', JSON.stringify(out)); } catch (e) {}
     return out;
   }
-  /** Center-screen demo arrows (10s visible) when no calibrated chess board layout exists. */
-  function drawDemoArrows() {
+  function demoArrowSpecs() {
     var c = colors(), specs = [];
     for (var i = 0; i < DEMO_ARROWS.length; i++) {
       var d = DEMO_ARROWS[i];
       specs.push({ ax: d.from[0], ay: d.from[1], bx: d.to[0], by: d.to[1],
                    color: c[d.key], key: d.key });
     }
-    return renderArrows(specs);
+    return specs;
+  }
+  /** Center-screen demo arrows (10s visible); pass true only from a background thread. */
+  function drawDemoArrows(allowOverlay) {
+    return renderArrows(demoArrowSpecs(), allowOverlay === false ? false : true);
+  }
+  /** Safe 9s visual proof on main thread: NativeDiagnostics.onMain executes inline there. */
+  function drawTestProof() {
+    try {
+      var msg = overlay.drawTest();
+      return typeof msg === 'string' && msg.indexOf('Canvas test drawn') === 0;
+    } catch (e) { return false; }
   }
   function clearArrows() {
     try { overlay.clear(); } catch (e) {}
@@ -675,24 +709,29 @@ var ChessCoPilot = (function () {
 
   /**
    * ChessCoPilot.demo() — 100% offline; compact <160 char JSON for Tools Quick Test & MiniBot.
-   * v1.3.3.1: center-screen preview arrows when no calibrated board exists; 10s visibility;
-   * drawn counts ONLY successful overlay.drawLine() calls; draw_errors surfaces failures.
+   * v1.3.3.2: ZERO blocking overlay.clear/drawLine/animateRipple/finger calls here — both
+   * Quick Test and MiniBot evaluate on Android's main thread, so native dispatch would
+   * deadlock 4s per call. One safe overlay.drawTest() gives visible 9s proof instead;
+   * planned arrows are saved for ChessCoPilot.drawDemoArrows() on a background thread.
+   * Honesty preserved: drawn, draw_errors, hint, last_chess_draw_error.
    */
   function demo(difficulty, packageName) {
     var layout = activeLayout(packageName);
     var level = difficulty || useConfig().difficulty || 'pro';
     var key = level + '|' + layout.package;
-    // Cache only the offline solve; ALWAYS redraw so cached JSON can never claim
-    // drawn:3 after overlay.clear() or a screen-share session restart.
     var solved = (lastDemo && lastDemoKey === key) ? lastDemo :
       solveFromFen(START_FEN, level, layout.package);
     var uncalibrated = layout.package === 'default';
-    var drawn = uncalibrated ? drawDemoArrows() : draw(solved, layout);
+    var specs = uncalibrated ? demoArrowSpecs() : plannedMoveArrows(solved, layout);
+    var skipped = renderArrows(specs, false);
+    var proof = drawTestProof();
     lastFen = START_FEN;
     lastDemo = solved;
     lastDemoKey = key;
     var result = {
-      drawn: drawn.drawn,
+      drawn: skipped.drawn,
+      draw_errors: skipped.draw_errors,
+      hint: 'ui_thread_blocked',
       best: solved.best,
       backup: solved.backup,
       threat: solved.threat,
@@ -700,17 +739,21 @@ var ChessCoPilot = (function () {
       offline: true,
       ms: solved.ms
     };
-    if (drawn.draw_errors > 0) {
-      result.draw_errors = drawn.draw_errors;
-      result.hint = 'start_share';
-    }
+    if (proof) result.proof = 'draw_test';
+    lastDrawErrors = skipped.errors.concat([
+      'main_thread_overlay_deadlock_avoided',
+      'call ChessCoPilot.drawDemoArrows() from background js_call',
+      'native async overlay bridge queued for v0.3.3'
+    ]);
+    saveDrawError(lastDrawErrors);
     var details = {
-      offline: true, drawn: drawn.drawn, draw_errors: drawn.draw_errors,
-      errors: drawn.errors, best: solved.best, backup: solved.backup,
+      offline: true, drawn: skipped.drawn, draw_errors: skipped.draw_errors,
+      skipped: true, errors: lastDrawErrors, proof: proof ? 'draw_test' : 'none',
+      planned_arrows: specs, best: solved.best, backup: solved.backup,
       threat: solved.threat, eval: solved.eval, ms: solved.ms,
       depth: solved.depth, nodes: solved.nodes, difficulty: solved.difficulty,
       fen: solved.fen,
-      source: uncalibrated ? 'center_screen_preview_arrows' : 'workspace_layout',
+      source: uncalibrated ? 'center_screen_preview_planned' : 'workspace_layout',
       layout: layout.package
     };
     try { memory.saveFact('chess_last_result', JSON.stringify(details)); } catch (e) {}
@@ -733,6 +776,7 @@ var ChessCoPilot = (function () {
     workspaceKey: workspaceKey, activeLayout: activeLayout,
     squareCenter: squareCenter, square_to_pixel: squareCenter, matchTemplate: matchTemplate,
     readBoard: readBoard, refresh: refresh, draw: draw, drawMove: drawMove,
-    drawDemoArrows: drawDemoArrows, clearArrows: clearArrows, analyze: solveFromFen, demo: demo
+    drawDemoArrows: drawDemoArrows, plannedDemoArrows: plannedDemoArrows,
+    drawTestProof: drawTestProof, clearArrows: clearArrows, analyze: solveFromFen, demo: demo
   };
 })();

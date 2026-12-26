@@ -5,8 +5,8 @@
 // color-coded summary flashes on the capture-visible canvas (auto-clears natively).
 
 var JoyHistory = (function () {
-  var VERSION = '1.3.3.1';
-  var BANNER = 'JoyEngine v1.3.3.1 Ready';
+  var VERSION = '1.3.3.2';
+  var BANNER = 'JoyEngine v1.3.3.2 Ready';
 
   var HISTORY = [
     {
@@ -229,6 +229,31 @@ var JoyHistory = (function () {
         'Add renderArrows()/drawDemoArrows(), 10s demo TTL, last_chess_draw_error fact and draw_errors in demo JSON',
         'Route chess demo to ChessCoPilot.demo() with exact Tools Quick Test parity; split out chess difficulty',
         'Bump hot engine to v1.3.3.1 with versioned history, banner and tool registry update'
+      ]
+    },
+    {
+      version: '1.3.3.2',
+      date: '2026-12-26',
+      addedFeatures: [
+        'ANR-free ChessCoPilot.demo(): zero blocking overlay.clear/drawLine/animateRipple/finger calls on Android main thread; one safe overlay.drawTest() gives 9s visible proof; planned arrows saved in chess_last_result for ChessCoPilot.drawDemoArrows() on a background js_call',
+        'plannedDemoArrows(), plannedMoveArrows(), drawTestProof() and allowOverlay guard on renderArrows()/draw()/drawDemoArrows(); last_chess_draw_error capped at 480 chars',
+        'Version bump to v1.3.3.2 across manifest, bridge, learning config, tool registry, history and startup banner (JoyEngine v1.3.3.2 Ready)'
+      ],
+      bugFixes: [
+        'Fixed Quick Test ANR with active screen-share session: AgentBridge.dispatch() posts to main and waits 4000ms per overlay.* call (16 calls = 64s UI thread stall)',
+        'Fixed chess demo routing to LLM (opened chess.com): MiniBot null return after blocked draw made localCommand() fall through to peer.steer(); removing blocking overlay calls restores <10ms local interception',
+        'Preserved v1.3.3.1 honesty: drawn counter, draw_errors, hint:ui_thread_blocked, last_chess_draw_error fact and verified drawLine truthfulness on background-thread draws'
+      ],
+      currentBuildSummary: 'Zero-rebuild v1.3.3.2 hot engine: ANR-free main-thread demo, MiniBot chess demo interception restored (no LLM fallthrough), safe drawTest visible proof, bounded error facts and ready background-thread arrow API. Native async overlay bridge queued for v0.3.3.',
+      files: [
+        'manifest.json', 'UPDATE_HISTORY.md',
+        'config/learning.json', 'core/bridge.js', 'core/history.js',
+        'core/minibot.js', 'core/tools_registry.js', 'scripts/chess_prediction.js'
+      ],
+      changes: [
+        'Add allowOverlay guard to renderArrows()/draw()/drawDemoArrows() so main-thread evaluations skip blocking overlay.* calls',
+        'Add plannedDemoArrows(), plannedMoveArrows(), drawTestProof() and 480-char error fact cap',
+        'Protect MiniBot chess fen against main-thread overlay deadlock; bump hot engine to v1.3.3.2'
       ]
     }
   ];
