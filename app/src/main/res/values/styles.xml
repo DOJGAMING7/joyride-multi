@@ -24,7 +24,6 @@
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowMinWidthMajor">320dp</item>
         <item name="android:windowMinWidthMinor">320dp</item>
-        <item name="android:dimAmount">0</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:colorAccent">@color/joyride_blue</item>

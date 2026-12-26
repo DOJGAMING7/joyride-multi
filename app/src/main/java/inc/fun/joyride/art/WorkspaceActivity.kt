@@ -80,7 +80,7 @@ class WorkspaceActivity : Activity() {
     private fun row(title: String, tap: () -> Unit) = screenText("▸ $title", 14f, D.TEXT).apply {
         setPadding(dp(8), dp(10), dp(8), dp(10))
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
-        setOnClickListener(tap)
+        setOnClickListener { tap() }
     }
 
     private fun showFacts() {

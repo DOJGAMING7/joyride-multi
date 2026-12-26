@@ -9,7 +9,9 @@ import android.view.Gravity
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.*
+import android.widget.LinearLayout
 import inc.`fun`.joyride.Compat
+import inc.`fun`.joyride.R
 import kotlin.math.roundToInt
 
 /** v0.3.3 locked design system: 4dp grid, 12dp cards, 4dp inputs, 24dp pills. */
@@ -114,9 +116,9 @@ internal fun Context.screenRoot(title: String, onBack: () -> Unit,
             contentDescription = "Back"
             background = null
             setOnClickListener { onBack() }
-        }, LayoutParams(dp(40), dp(40)).apply { marginStart = -dp(12) })
+        }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginStart = -dp(12) })
         addView(screenText(title, 22f, D.TEXT).apply { typeface = Compat.typeface(700) },
-            LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
         build()
     }
     return ScrollView(this).apply {

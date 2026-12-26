@@ -186,7 +186,7 @@ internal class AgentBridge(private val context: Context) {
                 HotEngine.saveEvalError("AgentBridge.dispatch($method) no attached overlay on main thread")
             return inline
         }
-        main.post(call)
+        main.post { call() }
         val ok = runBlocking { withTimeoutOrNull(4_000) { done.await() } ?: false }
         if (!ok) HotEngine.saveEvalError("AgentBridge.dispatch($method) timed out (4s, main queue blocked)")
         return ok

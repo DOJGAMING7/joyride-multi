@@ -238,27 +238,27 @@ internal class JoyOverlayCanvas(context: Context) : View(context) {
         return when {
             params.optBoolean("clear") -> { clear(); true }
             params.has("x1") -> {
-                if (!enabled) return@when false
+                if (!enabled) return false
                 line(params.optDouble("x1", 0.0).toFloat(), params.optDouble("y1", 0.0).toFloat(),
                     params.optDouble("x2", 0.0).toFloat(), params.optDouble("y2", 0.0).toFloat(),
                     params.optString("color", "#00c8ff"), params.optDouble("width", 3.0).toFloat())
                 true
             }
             params.has("r") -> {
-                if (!enabled) return@when false
+                if (!enabled) return false
                 circle(params.optDouble("x", 500.0).toFloat(), params.optDouble("y", 500.0).toFloat(),
                     params.optDouble("r", 20.0).toFloat(), params.optString("color", "#00c8ff"),
                     params.optBoolean("fill", false))
                 true
             }
             params.has("x") && params.has("ripple") -> {
-                if (!enabled || !animations) return@when false
+                if (!enabled || !animations) return false
                 ripple(params.optDouble("x", 500.0).toFloat(),
                     params.optDouble("y", 500.0).toFloat(), params.optString("color", "#00c8ff"))
                 true
             }
             params.has("id") -> {
-                if (!enabled) return@when false
+                if (!enabled) return false
                 finger(params.optInt("id", 1), params.optDouble("x", 500.0).toFloat(),
                     params.optDouble("y", 500.0).toFloat())
                 true
