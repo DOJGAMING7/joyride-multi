@@ -192,7 +192,7 @@ class SkydiveForeground : android.app.Service() {
         val manifest = HotModules.manifest(this)
         val version = manifest?.optString("version", "?") ?: "none"
         val settings = JoySettings(this)
-        val axInfo = if (::ax.isInitialized) " · gestures=${ax.canPerformGestures}" else ""
+        val axInfo = if (::ax.isInitialized) " · gestures=${ax.canPerformGestures()}" else ""
         val probe = "Engine RUNNING · Hot v$version · ${HotEngine.status} · " +
             "${controls?.diagnostics() ?: "overlay stopped"}$axInfo · ${settings.hotSyncUrl}"
         settings.saveFact("last_probe_result", probe)

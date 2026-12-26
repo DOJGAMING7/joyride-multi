@@ -53,7 +53,7 @@ internal class SkydiveGesture(private val ax: SkydiveWindows, private val screen
         val strokes = p.optJSONArray("strokes") ?: return reject("multiTouch: missing strokes array", done)
         val count = minOf(strokes.length(), 10)
         if (count == 0) return reject("multiTouch: empty strokes array", done)
-        if (!ax.canPerformGestures) return reject("Accessibility canPerformGestures=false (enable gesture access)", done)
+        if (!ax.canPerformGestures()) return reject("Accessibility canPerformGestures=false (enable gesture access)", done)
         val sx = screen.width() / 1000f
         val sy = screen.height() / 1000f
         val builder = GestureDescription.Builder()
@@ -118,7 +118,7 @@ internal class SkydiveGesture(private val ax: SkydiveWindows, private val screen
         }
         val sx = screen.width() / 1000f
         val sy = screen.height() / 1000f
-        if (!ax.canPerformGestures) {
+        if (!ax.canPerformGestures()) {
             val reason = "Test F1-F10 failed: canPerformGestures=false"
             recordFailure(reason)
             return onResult(reason)
@@ -238,7 +238,7 @@ internal class SkydiveGesture(private val ax: SkydiveWindows, private val screen
             false
         }
         if (!accepted) {
-            recordFailure("dispatchGesture rejected (${gestureDescription.strokeCount} strokes, canPerformGestures=${ax.canPerformGestures})")
+            recordFailure("dispatchGesture rejected (${gestureDescription.strokeCount} strokes, canPerformGestures=${ax.canPerformGestures()})")
             done(false)
         }
     }
@@ -273,7 +273,7 @@ internal class SkydiveGesture(private val ax: SkydiveWindows, private val screen
             false
         }
         if (!accepted) {
-            recordFailure("Touch dispatch rejected (canPerformGestures=${ax.canPerformGestures})")
+            recordFailure("Touch dispatch rejected (canPerformGestures=${ax.canPerformGestures()})")
             done(false)
         }
     }
